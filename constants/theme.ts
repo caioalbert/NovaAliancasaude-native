@@ -1,0 +1,51 @@
+/** Tema escuro do aplicativo Nova Aliança Saúde. Surface mantém o branco de marcas e conteúdo sobre botões. */
+export const colors = {
+  midnight: '#0B1E36',
+  midnightMuted: '#CBD5E1',
+  midnightBorder: '#FFFFFF1A',
+  primary: '#006B54',
+  primaryDark: '#005544',
+  primaryLight: '#78DDC0',
+  secondary: '#7FDACA',
+  accent: '#075E78',
+  background: '#0B1E36',
+  backgroundGradientEnd: '#112842',
+  surface: '#FFFFFF',
+  card: '#142C48',
+  input: '#10243E',
+  link: '#83E4C7',
+  infoBg: '#17334D',
+  successBg: '#163D38',
+  dangerBg: '#3B2335',
+  warningBg: '#3B3227',
+  neutralBg: '#233B55',
+  text: '#F4F7FC',
+  textMuted: '#B7C6D8',
+  border: '#36506B',
+  borderMint: '#2E625C',
+  danger: '#FFA7B8',
+  warning: '#F5D38B',
+  funeral: '#AFC3D8',
+  funeralMuted: '#B7C6D8',
+  success: '#8DE3BF',
+  cyan: '#83DFF0',
+  cyanBg: '#163A4B',
+  amber: '#F5D38B',
+  amberBg: '#3B3227',
+};
+
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
+};
+
+export const radius = {
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  full: 999,
+};

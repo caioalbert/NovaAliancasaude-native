@@ -1,0 +1,167 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { NovaAliancaLogo } from '@/components/NovaAliancaLogo';
+import { EmergencyBanner } from '@/components/EmergencyBanner';
+import { ServiceButton } from '@/components/ServiceButton';
+import { EMERGENCY_PHONE, FUNERAL_PHONE } from '@/constants/copy';
+import { colors, radius, spacing } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
+import { firstName } from '@/lib/format';
+
+const LARP_WHATSAPP_NUMBER = '558588593405';
+
+export default function HomeScreen() {
+  const { cadastro, refreshCadastro, isRefreshing, isDependente } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshCadastro();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const greeting = cadastro ? firstName(cadastro.nome) : '';
+  const hasDebt  = !isDependente && cadastro?.financeiro_status === 'EM_ATRASO';
+  const larpWhatsappUrl = useMemo(() => {
+    const lines = [
+      'Olá, LARP SAÚDE!',
+      'Vim pelo acesso do cliente Nova Aliança Saúde e gostaria de usar o desconto da parceria para exames laboratoriais.',
+      cadastro?.nome ? `Cliente: ${cadastro.nome}.` : null,
+    ].filter(Boolean);
+
+    return `https://wa.me/${LARP_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
+  }, [cadastro?.nome]);
+
+  const confirmZeloCall = () => {
+    Alert.alert('Grupo Zelo', 'Ligar somente em caso de necessidade.', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Ligar',
+        onPress: () => Linking.openURL(`tel:${FUNERAL_PHONE.replace(/\D/g, '')}`),
+      },
+    ]);
+  };
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingTop: spacing.sm }]}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing || isRefreshing} onRefresh={onRefresh} tintColor={colors.surface} />
+      }
+    >
+      <View style={styles.logoWrap}>
+        <NovaAliancaLogo width={144} />
+      </View>
+
+      <View style={styles.greetingWrap}>
+        <Text style={styles.welcome}>Olá, {greeting.toLocaleUpperCase('pt-BR')}</Text>
+        {isDependente ? (
+          <View style={styles.dependenteBadge}>
+            <Text style={styles.dependenteBadgeText}>Dependente</Text>
+          </View>
+        ) : null}
+      </View>
+
+      {hasDebt ? (
+        <View style={styles.debtBanner}>
+          <Ionicons name="warning" size={17} color="#FDE68A" />
+          <Text style={styles.debtText}>
+            Você possui pagamentos em atraso.{' '}
+            <Text style={styles.debtLink} onPress={() => router.push('/pagamentos')}>
+              Ver financeiro →
+            </Text>
+          </Text>
+        </View>
+      ) : null}
+
+      <View style={styles.emergencyWrap}>
+        <EmergencyBanner phone={EMERGENCY_PHONE} label="Emergência 24h" />
+      </View>
+
+      <View style={styles.services} accessibilityRole="menu">
+        <ServiceButton
+          partner="rapidoc"
+          title="Telemedicina"
+          subtitle="Atendimento 24H"
+          onPress={() => router.push('/telemedicina')}
+        />
+        <ServiceButton
+          partner="larp"
+          title="Exames laboratoriais"
+          subtitle="Preços especiais"
+          onPress={() => Linking.openURL(larpWhatsappUrl)}
+        />
+        <ServiceButton partner="pague-menos" title="Farmácia Popular" onPress={() => router.push('/farmacia-popular')} />
+        <ServiceButton
+          partner="zelo"
+          title="Plano funerário"
+          onPress={confirmZeloCall}
+        />
+      </View>
+
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.midnight,
+  },
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+  logoWrap: {
+    height: 160,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  greetingWrap: {
+    marginBottom: spacing.md,
+  },
+  welcome: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: colors.surface,
+    letterSpacing: -0.4,
+  },
+  debtBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  debtText: { flex: 1, fontSize: 12, color: '#FDE68A', lineHeight: 17 },
+  debtLink: { fontWeight: '700', textDecorationLine: 'underline' },
+  services: {
+    gap: 10,
+  },
+  emergencyWrap: {
+    marginBottom: spacing.md,
+  },
+  dependenteBadge: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    backgroundColor: '#FFFFFF1A',
+    borderWidth: 1,
+    borderColor: '#FFFFFF59',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+  },
+  dependenteBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.surface,
+  },
+});
