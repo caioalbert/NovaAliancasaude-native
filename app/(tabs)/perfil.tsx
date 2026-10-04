@@ -1,3 +1,4 @@
+import { appServicesDescription } from '@/constants/copy';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -54,7 +55,7 @@ function DataRow({ label, value }: { label: string; value?: string | null }) {
 }
 
 export default function PerfilScreen() {
-  const { cadastro, logout, token, refreshCadastro, isDependente } = useAuth();
+  const { cadastro, logout, token, refreshCadastro, isDependente, biometricLabel, biometricEnabled, setBiometrics } = useAuth();
   const [form, setForm] = useState<EditableProfile | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -193,6 +194,15 @@ export default function PerfilScreen() {
         )}
       </View>
 
+      <View style={[styles.dataCard, styles.supportCard]}>
+        <Text style={styles.sectionTitle}>Sobre o app</Text>
+        <Text style={styles.sectionSubtitle}>{appServicesDescription}</Text>
+      </View>
+      {biometricLabel && <View style={[styles.dataCard, styles.supportCard]}>
+        <Text style={styles.sectionTitle}>Acesso com {biometricLabel}</Text>
+        <Text style={styles.sectionSubtitle}>Desbloqueie sua sessão com a biometria do aparelho. A senha continua necessária quando a sessão expirar.</Text>
+        <Pressable accessibilityRole="button" style={styles.linkButton} onPress={async () => { try { await setBiometrics(!biometricEnabled); } catch { Alert.alert('Biometria', 'Não foi possível confirmar a biometria. Sua conta continua disponível com CPF e senha.'); } }}><Text style={styles.linkButtonText}>{biometricEnabled ? 'Desativar' : 'Habilitar'} {biometricLabel}</Text></Pressable>
+      </View>}
       <View style={[styles.dataCard, styles.supportCard]}>
         <Text style={styles.sectionTitle}>Privacidade e suporte</Text>
         <Text style={styles.sectionSubtitle}>

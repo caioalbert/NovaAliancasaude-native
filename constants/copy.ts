@@ -1,4 +1,5 @@
 export const appName = 'Nova Aliança Saúde';
+export const appServicesDescription = 'Descontos em telemedicina e farmácias, condições especiais em clínicas de exames e assistência funerária em parceria com o Grupo Zelo. Consulte os benefícios disponíveis no seu plano.';
 export const appTagline = 'Sua saúde completa e segura';
 export const funeralPartner = 'Grupo Zelo';
 

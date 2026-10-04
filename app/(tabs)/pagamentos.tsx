@@ -23,6 +23,7 @@ type PaymentsResponse = {
   adesao: Payment | null;
   payments: Payment[];
   message?: string;
+  demo?: boolean;
   adesao_pago_em?: string | null;
   mensalidade_valor?: number | null;
 };
@@ -79,7 +80,7 @@ export default function PagamentosScreen() {
       setAdesaoPagoEm(data.adesao_pago_em || null);
       setMensalidadeValor(data.mensalidade_valor ?? null);
       setPayments(data.payments || []);
-      if (data.message && (!data.payments || data.payments.length === 0)) {
+      if (data.message && (data.demo || !data.payments || data.payments.length === 0)) {
         setInfoMessage(data.message);
       }
     } catch (err) {

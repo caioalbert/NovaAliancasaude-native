@@ -62,6 +62,12 @@
           "locationAlwaysPermission": false,
           "motionUsagePermission": "A biblioteca de localização inclui recursos de movimento, mas o Nova Aliança Saúde não solicita nem coleta esses dados. A localização opcional serve para consultar farmácias na sua região."
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use o Face ID para desbloquear sua conta Nova Aliança Saúde após entrar com sua senha."
+        }
       ]
     ],
     "experiments": {

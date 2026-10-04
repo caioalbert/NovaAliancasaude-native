@@ -1,3 +1,4 @@
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -71,8 +72,10 @@ function LoginField({ label, icon, inputRef, visible, onToggleVisibility, ...inp
   );
 }
 
-export default function LoginScreen() {
-  const { login, requestInitialPassword, pendingPasswordSetup, setPersonalPassword } = useAuth();
+export default function LoginScreen({ firstAccess = false }: { firstAccess?: boolean } = {}) {
+  const router = useRouter();
+  const [eligible, setEligible] = useState(false);
+  const { login, requestInitialPassword, checkFirstAccess, biometricLabel, biometricEnabled, unlockWithBiometrics, pendingPasswordSetup, setPersonalPassword } = useAuth();
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   const availableHeight = height - insets.top - insets.bottom;
@@ -80,7 +83,7 @@ export default function LoginScreen() {
   const tight = availableHeight < 620;
   const logoSize = Math.min(
     width - (tight ? 40 : 56),
-    pendingPasswordSetup ? 160 : tight ? Math.max(140, (availableHeight - 438) / 0.56) : compact ? 272 : 320,
+    (pendingPasswordSetup || firstAccess) ? 160 : tight ? Math.max(140, (availableHeight - 438) / 0.56) : compact ? 272 : 320,
   );
   const passwordRef = useRef<TextInput>(null);
   const confirmationRef = useRef<TextInput>(null);
@@ -121,7 +124,10 @@ export default function LoginScreen() {
         const result = await requestInitialPassword({ cpf: cleanCpf });
         setMessage(result.message); setRetryAt(Date.now() + 60_000);
       } else {
-        await login({ cpf: cleanCpf, password });
+        if (firstAccess && !eligible) {
+          const result = await checkFirstAccess(cleanCpf);
+          setEligible(result.eligible); if (!result.eligible) setError(result.message || 'Não foi possível iniciar o primeiro acesso.');
+        } else await login({ cpf: cleanCpf, password, firstAccess });
         setPassword(''); setMessage('');
       }
     } catch (err) {
@@ -130,7 +136,6 @@ export default function LoginScreen() {
       setError(invalidCredentials ? INVALID_LOGIN_MESSAGE : err instanceof ApiError ? err.message : 'Erro ao conectar com o servidor. Verifique sua internet e tente novamente.');
     } finally { setIsLoading(false); }
   };
-  const helpDisabled = isLoading || remaining > 0;
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -170,18 +175,19 @@ export default function LoginScreen() {
               </>
             ) : (
               <>
-                <LoginField
-                  label="CPF" icon="card-outline" value={cpf} onChangeText={t => setCpf(formatCpf(t))}
+                {firstAccess && <View style={{ marginBottom: 16 }}><Text style={{ color: '#FFF', fontSize: 22, fontWeight: '700' }}>Primeiro acesso</Text><Text style={{ color: '#CCD6E4', marginTop: 8 }}>Informe seu CPF para validar seu cadastro. Depois, use a senha temporária recebida.</Text></View>}
+              <LoginField
+                  label="CPF" icon="card-outline" value={cpf} onChangeText={t => { setCpf(formatCpf(t)); setEligible(false); setPassword(''); setError(''); }}
                   placeholder="000.000.000-00" keyboardType="number-pad" maxLength={14} editable={!isLoading}
                   autoComplete="username" textContentType="username" returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()}
                 />
-                <LoginField
-                  inputRef={passwordRef} label="Senha" icon="lock-closed-outline" secureTextEntry={!passwordVisible}
+                {(!firstAccess || eligible) && <LoginField
+                  inputRef={passwordRef} label={firstAccess ? "Senha temporária" : "Senha"} icon="lock-closed-outline" secureTextEntry={!passwordVisible}
                   visible={passwordVisible} onToggleVisibility={() => setPasswordVisible(v => !v)}
                   value={password} onChangeText={setPassword} placeholder="Digite sua senha" autoComplete="current-password"
                   textContentType="password" autoCapitalize="none" autoCorrect={false} maxLength={512} editable={!isLoading}
                   returnKeyType="done" onSubmitEditing={() => void submit()}
-                />
+                />}
                 {message ? <Text accessibilityLiveRegion="polite" style={styles.message}>{message} A senha temporária é válida até o primeiro uso.</Text> : null}
               </>
             )}
@@ -191,17 +197,13 @@ export default function LoginScreen() {
               style={({ pressed }) => [styles.button, compact && styles.buttonCompact, tight && styles.buttonTight, pressed && styles.buttonPressed, isLoading && styles.disabled]}
               onPress={() => void submit()} disabled={isLoading}
             >
-              {isLoading ? <ActivityIndicator color={colors.surface} accessibilityLabel="Aguarde" /> : <Text style={styles.buttonText}>{pendingPasswordSetup ? 'Salvar senha e continuar' : 'Entrar'}</Text>}
+              {isLoading ? <ActivityIndicator color={colors.surface} accessibilityLabel="Aguarde" /> : <Text style={styles.buttonText}>{pendingPasswordSetup ? 'Salvar senha e continuar' : firstAccess && !eligible ? 'Validar CPF' : firstAccess ? 'Validar senha temporária' : 'Entrar'}</Text>}
             </Pressable>
             {!pendingPasswordSetup ? (
               <View style={[styles.helpLinks, compact && styles.helpLinksCompact]}>
-                {['Esqueceu a senha?', 'Primeiro acesso?'].map(label => (
-                  <Pressable
-                    key={label} accessibilityRole="button" accessibilityHint="Informe seu CPF para receber uma senha temporária no contato cadastrado."
-                    accessibilityState={{ disabled: helpDisabled }} disabled={helpDisabled}
-                    onPress={() => void submit(true)} style={({ pressed }) => [styles.helpLink, pressed && styles.pressed, helpDisabled && styles.disabled]}
-                  ><Text style={styles.helpLinkText}>{label}</Text></Pressable>
-                ))}
+                {(!firstAccess || eligible) && <Pressable accessibilityRole="button" onPress={() => void submit(true)} disabled={isLoading || remaining > 0} style={styles.helpLink}><Text style={styles.helpLinkText}>{remaining ? `Aguarde ${remaining}s` : firstAccess ? 'Solicitar senha temporária' : 'Esqueceu a senha?'}</Text></Pressable>}
+              <Pressable accessibilityRole="button" onPress={() => router.push((firstAccess ? '/login' : '/primeiro-acesso') as Href)} style={styles.helpLink}><Text style={styles.helpLinkText}>{firstAccess ? 'Voltar para entrar' : 'Primeiro acesso?'}</Text></Pressable>
+              {!firstAccess && biometricEnabled && biometricLabel && <Pressable accessibilityRole="button" style={styles.helpLink} disabled={isLoading} onPress={async () => { if (isLoading) return; setIsLoading(true); setError(''); try { await unlockWithBiometrics(); } catch { setError('Não foi possível desbloquear. Tente novamente ou entre com CPF e senha.'); } finally { setIsLoading(false); } }}><Text style={styles.helpLinkText}>Entrar com {biometricLabel}</Text></Pressable>}
                 {remaining > 0 ? <Text accessibilityLiveRegion="polite" style={styles.cooldown}>Solicitar outra senha em {remaining}s</Text> : null}
               </View>
             ) : <Text style={styles.message}>Se esta etapa expirar, solicite uma nova senha temporária na tela de acesso.</Text>}

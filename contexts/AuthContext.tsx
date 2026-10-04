@@ -1,20 +1,23 @@
+import { AppState } from 'react-native';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
 import { apiFetch, ApiError } from '@/lib/api/client';
-import { clearSession, getStoredCliente, getToken, saveSession, type StoredCliente } from '@/lib/auth/storage';
+import { clearSession, getStoredCliente, getToken, getBiometricToken, biometricCapability, isBiometricEnabled, enableBiometricSession, disableBiometricSession, saveSession, type StoredCliente } from '@/lib/auth/storage';
 import type { Cadastro } from '@/types/cadastro';
 import { requestLocationPermissionAfterLogin } from '@/lib/location/permissions';
 
 type LoginParams = {
   cpf: string;
   password: string;
+  firstAccess?: boolean;
 };
 
 type AuthContextValue = {
@@ -28,6 +31,11 @@ type AuthContextValue = {
   requestInitialPassword: (params: { cpf: string }) => Promise<{ message: string }>;
   login: (params: LoginParams) => Promise<void>;
   setPersonalPassword: (password: string, confirmation: string) => Promise<void>;
+  checkFirstAccess: (cpf: string) => Promise<{ eligible: boolean; message?: string }>;
+  biometricLabel: string | null;
+  biometricEnabled: boolean;
+  unlockWithBiometrics: () => Promise<void>;
+  setBiometrics: (enabled: boolean) => Promise<void>;
   logout: () => Promise<void>;
   refreshCadastro: () => Promise<void>;
 };
@@ -41,10 +49,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [cadastro, setCadastro] = useState<Cadastro | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [biometricLabel, setBiometricLabel] = useState<string | null>(null);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const authEpoch = useRef(0);
+  const changingBiometrics = useRef(false);
   const isDependente = cliente?.tipo === 'dependente';
 
   const refreshCadastro = useCallback(async () => {
-    const activeToken = await getToken();
+    const activeToken = token;
+    const epoch = authEpoch.current;
     if (!activeToken) {
       setCadastro(null);
       return;
@@ -55,9 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await apiFetch<{ cadastro: Cadastro }>('/api/cliente/me', {
         token: activeToken,
       });
-      setCadastro(data.cadastro);
+      if (epoch === authEpoch.current) setCadastro(data.cadastro);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      if (epoch === authEpoch.current && error instanceof ApiError && error.status === 401) {
         await clearSession();
         setToken(null);
         setCliente(null);
@@ -67,22 +80,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsRefreshing(false);
     }
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     (async () => {
       try {
+        setBiometricLabel(await biometricCapability());
+        setBiometricEnabled(await isBiometricEnabled());
         const storedToken = await getToken();
         const storedCliente = await getStoredCliente();
         if (!storedToken || !storedCliente) {
           return;
         }
-        setToken(storedToken);
-        setCliente(storedCliente);
         const data = await apiFetch<{ cadastro: Cadastro }>('/api/cliente/me', {
           token: storedToken,
         });
-        setCadastro(data.cadastro);
+        if (data.cadastro) { setToken(storedToken); setCliente(storedCliente); setCadastro(data.cadastro); }
       } catch (error) {
         // A timeout or provider outage must not erase a valid saved session.
         if (error instanceof ApiError && error.status === 401) {
@@ -101,7 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const requestInitialPassword = useCallback(async ({ cpf }: { cpf: string }) =>
     apiFetch<{ message: string }>('/api/cliente/login', { method: 'POST', body: JSON.stringify({ action: 'request', cpf }) }), []);
 
-  const finalizeLogin = useCallback(async (data: LoginResult) => {
+  const finalizeLogin = useCallback(async (data: LoginResult, epoch: number) => {
+    if (epoch !== authEpoch.current) return;
     if (!data.token || !data.cliente) {
       if (data.nextPath === '/cadastro/status') {
         throw new ApiError('Seu cadastro ainda não está ativo. Acesse o site Nova Aliança Saúde para acompanhar a ativação.', 403);
@@ -118,12 +132,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!me.cadastro) {
         throw new ApiError('Cadastro não retornado pela API.', 502);
       }
+      if (epoch !== authEpoch.current) return;
       await saveSession(data.token, data.cliente);
+      if (epoch !== authEpoch.current) { await clearSession(); return; }
       setCadastro(me.cadastro);
       setCliente(data.cliente);
       setToken(data.token);
     } catch (error) {
+      if (epoch !== authEpoch.current) throw error;
       await clearSession();
+      setBiometricEnabled(false);
       setToken(null);
       setCliente(null);
       setCadastro(null);
@@ -134,20 +152,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void requestLocationPermissionAfterLogin();
   }, []);
 
-  const login = useCallback(async ({ cpf, password }: LoginParams) => {
+  const login = useCallback(async ({ cpf, password, firstAccess }: LoginParams) => {
+    const epoch = authEpoch.current;
     const data = await apiFetch<LoginResult>('/api/cliente/login', {
-      method: 'POST', body: JSON.stringify({ cpf: cpf.replace(/\D/g, ''), action: 'password', password }),
+      method: 'POST', body: JSON.stringify({ cpf: cpf.replace(/\D/g, ''), action: firstAccess ? 'first-password' : 'password', password }),
     });
+    if (epoch !== authEpoch.current) return;
     if (data.requiresPasswordChange && data.setupToken) {
       // The restricted token stays only in memory; it cannot open the customer area.
       setSetupToken(data.setupToken);
       return;
     }
-    await finalizeLogin(data);
+    await finalizeLogin(data, epoch);
   }, [finalizeLogin]);
 
   const setPersonalPassword = useCallback(async (password: string, confirmation: string) => {
     if (!setupToken) throw new ApiError('Solicite uma nova senha temporária para continuar.', 401);
+    const epoch = authEpoch.current;
     let data: LoginResult;
     try {
       data = await apiFetch<LoginResult>('/api/cliente/password', {
@@ -157,11 +178,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) setSetupToken(null);
       throw error;
     }
+    if (epoch !== authEpoch.current) return;
     setSetupToken(null);
-    await finalizeLogin(data);
+    await finalizeLogin(data, epoch);
   }, [setupToken, finalizeLogin]);
 
+  const checkFirstAccess = useCallback((cpf: string) => apiFetch<{ eligible: boolean; message?: string }>('/api/cliente/primeiro-acesso', { method: 'POST', body: JSON.stringify({ cpf: cpf.replace(/\D/g, '') }) }), []);
+  const unlockWithBiometrics = useCallback(async () => {
+    const epoch = authEpoch.current;
+    const savedToken = await getBiometricToken();
+    const savedCliente = await getStoredCliente();
+    if (!savedToken || !savedCliente) { await clearSession(); setBiometricEnabled(false); throw new Error('Entre com CPF e senha para habilitar a biometria novamente.'); }
+    try {
+      const data = await apiFetch<{ cadastro: Cadastro }>('/api/cliente/me', { token: savedToken });
+      if (!data.cadastro) throw new Error('Não foi possível verificar sua conta.');
+      if (epoch !== authEpoch.current) return;
+      setCadastro(data.cadastro); setCliente(savedCliente); setToken(savedToken);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) { await clearSession(); setBiometricEnabled(false); throw new Error('Sua sessão expirou. Entre com CPF e senha.'); }
+      throw error;
+    }
+  }, []);
+  const setBiometrics = useCallback(async (enabled: boolean) => {
+    if (!token || setupToken) throw new Error('Entre com sua senha pessoal antes de habilitar a biometria.');
+    if (changingBiometrics.current) return;
+    changingBiometrics.current = true;
+    const epoch = authEpoch.current;
+    try {
+      if (enabled) await enableBiometricSession(token); else await disableBiometricSession(token);
+      if (epoch !== authEpoch.current) { await clearSession(); return; }
+      setBiometricEnabled(enabled);
+      if (enabled && AppState.currentState === 'background') { authEpoch.current++; setToken(null); setCliente(null); setCadastro(null); }
+    } finally { changingBiometrics.current = false; }
+  }, [token, setupToken]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'background' && biometricEnabled) { authEpoch.current++; setToken(null); setCliente(null); setCadastro(null); }
+    });
+    return () => subscription.remove();
+  }, [biometricEnabled]);
   const logout = useCallback(async () => {
+    authEpoch.current++;
     try {
       if (token) {
         await apiFetch('/api/cliente/logout', { method: 'POST', token });
@@ -170,6 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // ignora falha de rede no logout
     }
     await clearSession();
+    setBiometricEnabled(false);
     setToken(null);
     setCliente(null);
     setCadastro(null);
@@ -186,12 +244,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isDependente,
       login,
       pendingPasswordSetup: Boolean(setupToken),
+      checkFirstAccess, biometricLabel, biometricEnabled, unlockWithBiometrics, setBiometrics,
       requestInitialPassword,
       setPersonalPassword,
       logout,
       refreshCadastro,
     }),
-    [token, setupToken, cliente, cadastro, isLoading, isRefreshing, isDependente, login, requestInitialPassword, setPersonalPassword, logout, refreshCadastro]
+    [token, setupToken, cliente, cadastro, isLoading, isRefreshing, isDependente, login, requestInitialPassword, setPersonalPassword, logout, refreshCadastro, checkFirstAccess, biometricLabel, biometricEnabled, unlockWithBiometrics, setBiometrics]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

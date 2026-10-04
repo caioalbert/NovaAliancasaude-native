@@ -15,7 +15,7 @@ function RootLayoutNav() {
   useEffect(() => {
     if (isLoading) return;
 
-    const onLogin = segments[0] === 'login';
+    const onLogin = segments[0] === 'login' || String(segments[0]) === 'primeiro-acesso';
 
     if (!token && !onLogin) {
       router.replace('/login');
@@ -40,6 +40,7 @@ function RootLayoutNav() {
       >
         <Stack.Screen name="farmacia-popular" options={{ title: 'Farmácia Popular', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="primeiro-acesso" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="acionamento-funerario"
