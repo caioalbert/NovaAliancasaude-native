@@ -10,6 +10,7 @@ import {
 import { apiFetch, ApiError } from '@/lib/api/client';
 import { clearSession, getStoredCliente, getToken, saveSession, type StoredCliente } from '@/lib/auth/storage';
 import type { Cadastro } from '@/types/cadastro';
+import { requestLocationPermissionAfterLogin } from '@/lib/location/permissions';
 
 type LoginParams = {
   cpf: string;
@@ -128,6 +129,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setCadastro(null);
       throw error;
     }
+
+    // Location is optional and must never invalidate a completed login.
+    void requestLocationPermissionAfterLogin();
   }, []);
 
   const login = useCallback(async ({ cpf, password }: LoginParams) => {

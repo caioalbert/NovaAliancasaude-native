@@ -38,7 +38,7 @@ function RootLayoutNav() {
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <Stack.Screen name="farmacia-popular" options={{ title: 'Farmácia Popular' }} />
+        <Stack.Screen name="farmacia-popular" options={{ title: 'Farmácia Popular', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen

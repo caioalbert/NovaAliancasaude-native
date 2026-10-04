@@ -23,6 +23,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ApiError } from '@/lib/api/client';
 import { cpfDigits, formatCpf } from '@/lib/format';
 
+const INVALID_LOGIN_MESSAGE = 'CPF ou senha incorreto.';
+
 type LoginFieldProps = TextInputProps & {
   label: string;
   icon: 'card-outline' | 'lock-closed-outline';
@@ -76,10 +78,9 @@ export default function LoginScreen() {
   const availableHeight = height - insets.top - insets.bottom;
   const compact = availableHeight < 740;
   const tight = availableHeight < 620;
-  // logoSize = largura da imagem; a altura natural do PNG é ~80% da largura
   const logoSize = Math.min(
     width - (tight ? 40 : 56),
-    pendingPasswordSetup ? 160 : tight ? 200 : compact ? 240 : 280,
+    pendingPasswordSetup ? 160 : tight ? Math.max(140, (availableHeight - 438) / 0.56) : compact ? 272 : 320,
   );
   const passwordRef = useRef<TextInput>(null);
   const confirmationRef = useRef<TextInput>(null);
@@ -109,7 +110,7 @@ export default function LoginScreen() {
     setNewPasswordVisible(false);
     setConfirmationVisible(false);
     const cleanCpf = cpfDigits(cpf);
-    if (cleanCpf.length !== 11) { setError('Informe um CPF válido com 11 dígitos.'); return; }
+    if (cleanCpf.length !== 11) { setError(!pendingPasswordSetup && !requestPassword ? INVALID_LOGIN_MESSAGE : 'Informe um CPF válido com 11 dígitos.'); return; }
     if (pendingPasswordSetup && newPassword.normalize('NFC') !== confirmation.normalize('NFC')) { setError('As senhas não coincidem.'); return; }
     setIsLoading(true);
     try {
@@ -124,7 +125,9 @@ export default function LoginScreen() {
         setPassword(''); setMessage('');
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Erro ao conectar com o servidor. Verifique sua internet e tente novamente.');
+      const invalidCredentials = !pendingPasswordSetup && !requestPassword
+        && err instanceof ApiError && [400, 401, 403, 404, 422].includes(err.status);
+      setError(invalidCredentials ? INVALID_LOGIN_MESSAGE : err instanceof ApiError ? err.message : 'Erro ao conectar com o servidor. Verifique sua internet e tente novamente.');
     } finally { setIsLoading(false); }
   };
   const helpDisabled = isLoading || remaining > 0;
@@ -139,7 +142,9 @@ export default function LoginScreen() {
       >
         <View style={styles.body}>
           <View style={[styles.brand, { marginBottom: tight ? 14 : compact ? 18 : 24 }]}>
-            <NovaAliancaLogo width={logoSize} />
+            <View style={[styles.logoFrame, { height: logoSize * 0.56 }]}>
+              <NovaAliancaLogo width={logoSize} style={{ marginTop: -logoSize * 0.22 }} />
+            </View>
             <Text style={[styles.tagline, compact && styles.taglineCompact]}>{appTagline}</Text>
           </View>
 
@@ -219,7 +224,9 @@ const styles = StyleSheet.create({
   contentTight: { paddingHorizontal: 20 },
   body: { width: '100%', maxWidth: 400, alignSelf: 'center' },
   brand: { alignItems: 'center', marginBottom: 24 },
-  tagline: { color: colors.surface, fontSize: 17, lineHeight: 25, textAlign: 'center', marginTop: 8 },
+  // Recorta apenas o espaço transparente do PNG, preservando o desenho original.
+  logoFrame: { width: '100%', alignItems: 'center', overflow: 'hidden' },
+  tagline: { color: colors.surface, fontSize: 17, lineHeight: 25, textAlign: 'center', marginTop: 4 },
   taglineCompact: { fontSize: 16, lineHeight: 22 },
   form: { width: '100%' },
   field: { marginBottom: 16 },
@@ -248,13 +255,13 @@ const styles = StyleSheet.create({
   helpLinks: { alignItems: 'center', marginTop: 12 },
   helpLinksCompact: { marginTop: 8 },
   helpLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: 8 },
-  helpLinkText: { color: colors.surface, fontSize: 17, lineHeight: 24, textAlign: 'center', textDecorationLine: 'underline' },
+  helpLinkText: { color: colors.surface, fontSize: 17, lineHeight: 24, textAlign: 'center' },
   cooldown: { color: colors.midnightMuted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: spacing.sm },
   legalLinks: { marginTop: 24, alignItems: 'center' },
   legalLinksCompact: { marginTop: 16 },
   legalLinksTight: { marginTop: 12 },
   legalLink: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
-  legalLinkText: { color: colors.surface, fontSize: 14, lineHeight: 20, textAlign: 'center', textDecorationLine: 'underline' },
+  legalLinkText: { color: colors.surface, fontSize: 14, lineHeight: 20, textAlign: 'center' },
   disabled: { opacity: 0.55 },
   pressed: { opacity: 0.75 },
 });

@@ -3,10 +3,10 @@ import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-n
 const logoAsset = require('@/assets/images/logo-nova-alianca.png');
 
 // Obtém as dimensões reais do PNG para calcular a proporção correta.
-const assetSource = Image.resolveAssetSource(logoAsset);
-const ASPECT_RATIO = assetSource.width && assetSource.height
+const assetSource = Image.resolveAssetSource?.(logoAsset);
+const ASPECT_RATIO = assetSource?.width && assetSource?.height
   ? assetSource.width / assetSource.height
-  : 1.65; // fallback seguro caso resolveAssetSource não tenha dimensões ainda
+  : 1; // O arquivo original é um PNG quadrado de 500 × 500.
 
 type Props = {
   /** Largura da logo em dp. A altura é calculada pela proporção natural do PNG. */
