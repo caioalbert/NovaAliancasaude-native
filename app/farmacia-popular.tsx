@@ -1,3 +1,5 @@
+import { Ionicons } from '@expo/vector-icons';
+import type { PharmacyPoint } from '@/lib/pharmacy-proximity';
 import { MedicineImage } from '@/components/MedicineImage';
 import { MedicineDetails } from '@/components/MedicineDetails';
 import { productPresentation } from '@/lib/pharmacy-product-presentation';
@@ -10,7 +12,7 @@ import { FlatList, Linking, Pressable, RefreshControl, Text, TextInput, View, St
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api/client';
 import { colors, radius, spacing } from '@/constants/theme';
-import { filterMedicines, pharmacyMapsUrl, PHARMACY_NOTICE, type Medicine, type PharmacyStore, type PharmacyCatalog } from '@/lib/pharmacy-catalog';
+import { filterMedicines, pharmacyMapsUrl, pharmacyPhoneUrl, PHARMACY_FREE_TITLE, PHARMACY_FREE_DESCRIPTION, PHARMACY_PROGRAM_URL, PHARMACY_NOTICE, type Medicine, type PharmacyStore, type PharmacyCatalog } from '@/lib/pharmacy-catalog';
 
 type Region = { uf: string; cidade: string };
 type Item = Medicine | PharmacyStore;
@@ -48,7 +50,9 @@ export default function PharmacyScreen() {
   const [loading, setLoading] = useState(true), [loadingStores, setLoadingStores] = useState(false);
   const [error, setError] = useState(''), [regionError, setRegionError] = useState(''), [locationMessage, setLocationMessage] = useState('');
   const [locating, setLocating] = useState(false), [showMap, setShowMap] = useState(true), [revision, setRevision] = useState(0);
-  const [mapQuery, setMapQuery] = useState({ uf: '', city: '', search: '', offset: 0 });
+  const [mapQuery, setMapQuery] = useState('');
+  const [point, setPoint] = useState<PharmacyPoint | null>(null);
+  const automaticLocation = useRef(false), locationBusy = useRef(false);
   const load = useCallback(async () => {
     if (!token) return;
     setLoading(true); setError('');
@@ -64,62 +68,74 @@ export default function PharmacyScreen() {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setCatalog(previous => ({ ...previous, lojas: [] })); setTotal(0); setRegionError('');
-      if (!token || tab !== 'lojas' || !region) return;
+      if (!token || tab !== 'lojas' || (!point && !region)) return;
       setLoadingStores(true);
       try {
-        const query = new URLSearchParams({ tipo: 'lojas', uf: region.uf, cidade: region.cidade, busca: search, offset: String(offset) });
+        const query = new URLSearchParams({ tipo: point ? 'proximas' : 'lojas', busca: search, offset: String(offset) });
+        if (point) { query.set('lat', String(point.lat)); query.set('lng', String(point.lng)); }
+        else if (region) { query.set('uf', region.uf); query.set('cidade', region.cidade); }
         const data = await apiFetch<{ lojas: PharmacyStore[]; total: number }>(`/api/cliente/farmacia-popular?${query}`, { token, signal: controller.signal, cache: 'no-store' });
-        if (!controller.signal.aborted) { setCatalog(previous => ({ ...previous, lojas: data.lojas })); setTotal(data.total); setMapQuery({ uf: region.uf, city: region.cidade, search, offset }); }
+        if (!controller.signal.aborted) { setCatalog(previous => ({ ...previous, lojas: data.lojas })); setTotal(data.total); setMapQuery(query.toString()); }
       } catch (e) { if (!controller.signal.aborted) setRegionError(e instanceof Error ? e.message : 'Não foi possível consultar as lojas.'); }
       finally { if (!controller.signal.aborted) setLoadingStores(false); }
     }, 300);
     return () => { controller.abort(); clearTimeout(timer); setLoadingStores(false); };
-  }, [token, tab, region, search, offset, revision]);
-  const locate = async () => {
-    setLocating(true); setLocationMessage('Buscando sua cidade…');
+  }, [token, tab, point, region, search, offset, revision]);
+  const locate = useCallback(async (requestPermission: boolean) => {
+    if (locationBusy.current) return;
+    locationBusy.current = true; setLocating(true);
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (!permission.granted) throw new Error('Localização não disponível. Escolha estado e cidade.');
+      const permission = requestPermission ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
+      if (!permission.granted) { if (requestPermission) setLocationMessage('Localização não disponível. Escolha estado e cidade.'); return; }
+      setLocationMessage('Buscando lojas a até 10 km…');
       const result = await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), 15000, 'Localização indisponível. Escolha estado e cidade.');
-      const addresses = await withTimeout(Location.reverseGeocodeAsync(result.coords), 10000, 'Não foi possível identificar sua cidade. Escolha estado e cidade.');
-      const address = addresses.find(a => a.city || a.subregion);
-      const cityName = address?.city || address?.subregion || '';
-      const states: Record<string,string> = { AC:'Acre',AL:'Alagoas',AP:'Amapá',AM:'Amazonas',BA:'Bahia',CE:'Ceará',DF:'Distrito Federal',ES:'Espírito Santo',GO:'Goiás',MA:'Maranhão',MT:'Mato Grosso',MS:'Mato Grosso do Sul',MG:'Minas Gerais',PA:'Pará',PB:'Paraíba',PR:'Paraná',PE:'Pernambuco',PI:'Piauí',RJ:'Rio de Janeiro',RN:'Rio Grande do Norte',RS:'Rio Grande do Sul',RO:'Rondônia',RR:'Roraima',SC:'Santa Catarina',SP:'São Paulo',SE:'Sergipe',TO:'Tocantins' };
-      const match = regions.find(r => normalize(r.cidade) === normalize(cityName) && (r.uf === normalize(address?.region || '') || normalize(states[r.uf] || '') === normalize(address?.region || '')));
-      if (!match) throw new Error('Não encontramos lojas na sua cidade. Escolha outra região.');
-      setUf(match.uf); setCity(match.cidade); setOffset(0); setLocationMessage(`Lojas em ${match.cidade}/${match.uf}.`);
+      setPoint({ lat: result.coords.latitude, lng: result.coords.longitude }); setUf(''); setCity(''); setOffset(0); setShowMap(true);
+      setLocationMessage('Da mais próxima à mais distante · raio de 10 km.');
     } catch (e) { setLocationMessage(e instanceof Error ? e.message : 'Escolha estado e cidade.'); }
-    finally { setLocating(false); }
-  };
+    finally { locationBusy.current = false; setLocating(false); }
+  }, []);
+  useEffect(() => {
+    if (!token || automaticLocation.current) return;
+    automaticLocation.current = true;
+    void locate(false);
+  }, [token, locate]);
   const rows: Item[] = useMemo(() => tab === 'medicamentos' ? filterMedicines(catalog.medicamentos, search) : catalog.lojas, [catalog, search, tab]);
   const chip = (label: string, selected: boolean, onPress: () => void, disabled = false) => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress} style={[styles.chip, selected && styles.selected, disabled && { opacity: 0.5 }]}><Text style={[styles.chipText, selected && styles.selectedText]}>{label}</Text></Pressable>;
-  const mapUrl = `${API_BASE_URL}/api/cliente/farmacia-popular/mapa?${new URLSearchParams({ uf: mapQuery.uf, cidade: mapQuery.city, busca: mapQuery.search, offset: String(mapQuery.offset) })}`;
+  const mapUrl = `${API_BASE_URL}/api/cliente/farmacia-popular/mapa?${mapQuery}`;
   useEffect(() => { mapUrlRef.current = mapUrl; return () => { mapUrlRef.current = ""; }; }, [mapUrl]);
   return <><FlatList<Item> key={tab} numColumns={tab === 'medicamentos' ? 2 : 1} columnWrapperStyle={tab === 'medicamentos' ? styles.productRow : undefined} style={styles.screen} contentContainerStyle={styles.content} data={error || loading || loadingStores ? [] : rows} keyExtractor={item => item.id}
     refreshControl={<RefreshControl refreshing={loading || loadingStores} onRefresh={() => { void load(); setRevision(r => r + 1); }} tintColor={colors.link} />}
     ListHeaderComponent={<View style={styles.header}>
-      <Text style={styles.brand}>Pague Menos</Text><Text style={styles.title}>Farmácia Popular</Text><Text style={styles.description}>Medicamentos, itens e lojas participantes.</Text>
+      <Text style={styles.brand}>Pague Menos</Text><Text style={styles.title}>Farmácia Popular</Text><View style={styles.freeBanner}><Ionicons name="checkmark-circle" size={24} color="#93E6BB" /><View style={{ flex: 1, gap: 6 }}><Text style={styles.freeTitle}>{PHARMACY_FREE_TITLE}</Text><Text style={styles.freeDescription}>{PHARMACY_FREE_DESCRIPTION}</Text><Pressable accessibilityRole="link" onPress={() => void Linking.openURL(PHARMACY_PROGRAM_URL).catch(() => setRegionError("Não foi possível abrir as regras do programa."))}><Text style={styles.freeLink}>Como retirar gratuitamente</Text></Pressable></View></View>
       <View style={styles.row}>{chip('Medicamentos e itens', tab === 'medicamentos', () => { setTab('medicamentos'); setSearch(''); })}{chip('Lojas Pague Menos', tab === 'lojas', () => { setTab('lojas'); setSearch(''); })}</View>
-      <TextInput accessibilityLabel="Buscar na Farmácia Popular" style={styles.input} placeholder={tab === 'lojas' ? 'Endereço, bairro ou CEP na cidade' : 'Nome, substância ou SKU'} placeholderTextColor={colors.textMuted} value={search} onChangeText={value => { setSearch(value); setOffset(0); }} />
+      <TextInput accessibilityLabel="Buscar na Farmácia Popular" style={styles.input} placeholder={tab === 'lojas' ? 'Endereço, bairro ou CEP' : 'Nome, substância ou SKU'} placeholderTextColor={colors.textMuted} value={search} onChangeText={value => { setSearch(value); setOffset(0); }} />
       {tab === 'lojas' && <>
-        {chip(locating ? 'Localizando…' : 'Usar minha localização', false, () => void locate(), locating || loading)}
-        <Text style={styles.caption}>Sua localização será usada apenas para identificar sua região. Ela não é salva no cadastro.</Text>
+        <Pressable accessibilityRole="button" disabled={locating || loading} onPress={() => void locate(true)} style={styles.chip}><Text style={styles.chipText}>{locating ? 'Localizando…' : 'Usar minha localização'}</Text></Pressable>
+        <Text style={styles.caption}>Sua localização encontra lojas a até 10 km, incluindo cidades vizinhas. Distâncias em linha reta. Ela não é salva no cadastro.</Text>
         {locationMessage ? <Text style={styles.description}>{locationMessage}</Text> : null}
-        <TextInput accessibilityLabel="Estado" style={styles.input} placeholder="Estado (ex.: CE)" autoCapitalize="characters" maxLength={2} value={uf} onChangeText={value => { setUf(value.toUpperCase().trim()); setCity(''); setOffset(0); }} />
-        <TextInput accessibilityLabel="Cidade" style={styles.input} placeholder="Digite sua cidade" value={city} onChangeText={value => { setCity(value); setOffset(0); }} />
-        {uf && !region && <Text style={styles.caption}>Cidades disponíveis: {regions.filter(r => r.uf === uf).map(r => r.cidade).join(', ') || 'Escolha um estado cadastrado.'}</Text>}
-        {region && catalog.lojas.length > 0 && <>{chip(showMap ? 'Ocultar mapa' : 'Mostrar mapa interativo', showMap, () => setShowMap(previous => !previous))}{showMap && <View style={{ height: 430, borderRadius: radius.lg, overflow: 'hidden' }}><WebView ref={mapRef} onMessage={event => void handleMapRequest(event)} key={mapUrl} source={{ uri: mapUrl, headers: { Authorization: `Bearer ${token}` } }} originWhitelist={[API_BASE_URL]} onShouldStartLoadWithRequest={request => { try { const url = new URL(request.url), base = new URL(API_BASE_URL); if (url.origin === base.origin && url.pathname === '/api/cliente/farmacia-popular/mapa') return true; if (url.origin === 'https://www.google.com' && url.pathname.startsWith('/maps/')) void Linking.openURL(request.url); } catch {} return false; }} onError={() => setRegionError('Não foi possível carregar o mapa. Tente novamente.')} /></View>}</>}
-        {!region && <Text style={styles.description}>Use sua localização ou escolha estado e cidade para consultar as lojas.</Text>}
+        <TextInput accessibilityLabel="Estado" style={styles.input} placeholder="Estado (ex.: CE)" autoCapitalize="characters" maxLength={2} value={uf} onChangeText={value => { setPoint(null); setLocationMessage('Consulta por cidade selecionada.'); setUf(value.toUpperCase().trim()); setCity(''); setOffset(0); }} />
+        <TextInput accessibilityLabel="Cidade" style={styles.input} placeholder="Digite sua cidade" value={city} onChangeText={value => { setPoint(null); setLocationMessage('Consulta por cidade selecionada.'); setCity(value); setOffset(0); }} />
+        {!point && uf && !region && <Text style={styles.caption}>Cidades disponíveis: {regions.filter(r => r.uf === uf).map(r => r.cidade).join(', ') || 'Escolha um estado cadastrado.'}</Text>}
+        {(point || region) && mapQuery && <>{chip(showMap ? 'Ocultar mapa' : 'Mostrar mapa interativo', showMap, () => setShowMap(previous => !previous))}{showMap && <View style={{ height: 430, borderRadius: radius.lg, overflow: 'hidden' }}><WebView ref={mapRef} onMessage={event => void handleMapRequest(event)} key={mapUrl} source={{ uri: mapUrl, headers: { Authorization: `Bearer ${token}` } }} originWhitelist={[API_BASE_URL]} onShouldStartLoadWithRequest={request => { try { const url = new URL(request.url), base = new URL(API_BASE_URL); if (url.origin === base.origin && url.pathname === '/api/cliente/farmacia-popular/mapa') return true; if (url.origin === 'https://www.google.com' && url.pathname.startsWith('/maps/')) void Linking.openURL(request.url); } catch {} return false; }} onError={() => setRegionError('Não foi possível carregar o mapa. Tente novamente.')} /></View>}</>}
+        {!point && !region && <Text style={styles.description}>Use sua localização ou escolha estado e cidade para consultar as lojas.</Text>}
       </>}
-      {error || regionError ? <View accessibilityRole="alert"><Text style={styles.error}>{error || regionError}</Text>{chip('Tentar novamente', false, () => { void load(); setRevision(r => r + 1); })}</View> : <Text style={styles.description}>{loading || loadingStores ? 'Carregando lista…' : tab === 'lojas' ? region ? `${total} lojas nesta cidade · até 20 por página` : '' : `${rows.length} resultados`}</Text>}
+      {error || regionError ? <View accessibilityRole="alert"><Text style={styles.error}>{error || regionError}</Text>{chip('Tentar novamente', false, () => { void load(); setRevision(r => r + 1); })}</View> : <Text style={styles.description}>{loading || loadingStores ? 'Carregando lista…' : tab === 'lojas' ? point ? `${total} lojas a até 10 km · mais próximas primeiro` : region ? `${total} lojas nesta cidade · até 20 por página` : '' : `${rows.length} resultados`}</Text>}
     </View>}
     renderItem={({ item }) => 'substancia' in item ? <Pressable accessibilityRole="button" accessibilityLabel={`Ver detalhes de ${item.nome}`} onPress={() => setSelectedMedicine(item)} style={({ pressed }) => [styles.productCard, { width: productWidth }, pressed && styles.productPressed]}>
       <MedicineImage medicine={item} compact />
       <Text numberOfLines={3} style={styles.productName}>{productPresentation(item).title}</Text>
       <Text numberOfLines={3} style={styles.productCategory}>{productPresentation(item).subtitle}</Text>
       <Text style={styles.productAction}>Ver detalhes</Text>
-    </Pressable> : <View style={styles.card}><Text style={styles.name}>{item.nome}</Text><Text style={styles.description}>{item.endereco}</Text><Text style={styles.description}>{item.bairro} · {item.cidade}/{item.uf} · CEP {item.cep}</Text><Pressable accessibilityRole="link" onPress={() => { void Linking.openURL(pharmacyMapsUrl(item)).catch(() => setRegionError('Não foi possível abrir o mapa.')); }}><Text style={styles.link}>Ver no mapa ↗</Text></Pressable></View>}
-    ListFooterComponent={<View style={{ gap: 12 }}>{tab === 'lojas' && total > 20 && <View style={styles.row}>{chip('Anterior', false, () => { setOffset(Math.max(0, offset - 20)); }, offset === 0)}{chip('Próximas lojas', false, () => { setOffset(offset + 20); }, offset + 20 >= total)}</View>}<Text style={styles.notice}>{PHARMACY_NOTICE}</Text></View>}
+    </Pressable> : <View style={styles.card}><Text style={styles.name}>{item.nome}</Text>
+      {typeof item.distancia_km === 'number' && <Text style={styles.distance}>{item.distancia_km.toFixed(1).replace('.', ',')} km de você · aprox.</Text>}
+      <Text style={styles.description}>{item.endereco}</Text><Text style={styles.description}>{item.bairro} · {item.cidade}/{item.uf} · CEP {item.cep}</Text>
+      <View style={styles.storeActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Ligar para ${item.nome}`} accessibilityState={{ disabled: !pharmacyPhoneUrl(item) }} disabled={!pharmacyPhoneUrl(item)} style={[styles.storeButton, !pharmacyPhoneUrl(item) && styles.disabled]} onPress={() => { const url = pharmacyPhoneUrl(item); if (url) void Linking.openURL(url).catch(() => setRegionError('Não foi possível abrir o telefone.')); }}><Ionicons name="call-outline" size={19} color={colors.link} /><Text style={styles.storeButtonText}>Ligar</Text></Pressable>
+        <Pressable accessibilityRole="link" accessibilityLabel={`Como chegar a ${item.nome}`} style={styles.storeButton} onPress={() => void Linking.openURL(pharmacyMapsUrl(item)).catch(() => setRegionError('Não foi possível abrir a rota.'))}><Ionicons name="navigate-outline" size={19} color={colors.link} /><Text style={styles.storeButtonText}>Como chegar</Text></Pressable>
+      </View>
+      {!pharmacyPhoneUrl(item) && <Text style={styles.caption}>Telefone da unidade não informado.</Text>}
+    </View>}
+    ListFooterComponent={<View style={{ gap: 12 }}>{tab === 'lojas' && (point || region) && !loadingStores && !loading && !total && !regionError && <Text style={styles.description}>{point ? 'Nenhuma loja com localização confirmada a até 10 km. Escolha outra cidade ou explore o mapa.' : 'Nenhuma loja encontrada para esta busca.'}</Text>}{tab === 'lojas' && total > 20 && <View style={styles.row}>{chip('Anterior', false, () => { setOffset(Math.max(0, offset - 20)); }, offset === 0)}{chip('Próximas lojas', false, () => { setOffset(offset + 20); }, offset + 20 >= total)}</View>}<Text style={styles.notice}>{PHARMACY_NOTICE}</Text></View>}
   /><MedicineDetails medicine={selectedMedicine} onClose={() => setSelectedMedicine(null)} /></>;
 }
 const styles = StyleSheet.create({
@@ -137,5 +153,12 @@ const styles = StyleSheet.create({
   productAction: { color: colors.link, fontWeight: '600', fontSize: 12, marginTop: 'auto', paddingVertical: 4 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 18, marginBottom: 12, gap: 8 },
   name: { fontWeight: '700', color: colors.text, fontSize: 16 }, caption: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
+  freeBanner: { flexDirection: 'row', gap: 10, padding: 16, backgroundColor: '#123F39', borderColor: '#32725C', borderWidth: 1, borderRadius: radius.lg },
+  freeTitle: { color: '#C2F6DA', fontWeight: '700', fontSize: 18, lineHeight: 25 },
+  freeDescription: { color: '#D9EDE5', fontSize: 13, lineHeight: 20 }, freeLink: { color: '#93E6BB', fontWeight: '600', fontSize: 13, paddingVertical: 8 },
+  distance: { color: '#93E6BB', fontWeight: '600', fontSize: 14 },
+  storeActions: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  storeButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 46, paddingVertical: 10, paddingHorizontal: 6, borderRadius: radius.md, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border },
+  storeButtonText: { color: colors.link, fontSize: 13, fontWeight: '600' }, disabled: { opacity: 0.4 },
   link: { color: colors.link, fontWeight: '600', paddingVertical: 10 }, notice: { color: colors.textMuted, fontSize: 12, lineHeight: 18, paddingVertical: 18 }, error: { color: colors.danger, marginBottom: 12 },
 });

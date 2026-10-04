@@ -5,7 +5,7 @@ import { MedicineImage } from '@/components/MedicineImage';
 import { ProductPrices } from '@/components/ProductPrices';
 import { productPresentation } from '@/lib/pharmacy-product-presentation';
 import { colors, radius, spacing } from '@/constants/theme';
-import { type Medicine } from '@/lib/pharmacy-catalog';
+import { type Medicine, PHARMACY_FREE_TITLE, PHARMACY_FREE_DESCRIPTION } from '@/lib/pharmacy-catalog';
 
 export function MedicineDetails({ medicine, onClose }: { medicine: Medicine | null; onClose: () => void }) {
   return <Modal visible={Boolean(medicine)} animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
@@ -22,6 +22,7 @@ export function MedicineDetails({ medicine, onClose }: { medicine: Medicine | nu
         <View style={styles.section}><Text style={styles.label}>Substância ou tipo</Text><Text selectable style={styles.value}>{medicine.substancia}</Text></View>
         <View style={styles.section}><Text style={styles.label}>Categoria no catálogo</Text><Text style={styles.value}>{medicine.indicacao}</Text></View>
         <View style={styles.section}><Text style={styles.label}>Código na Pague Menos</Text><Text selectable style={styles.value}>{medicine.codigo}-{medicine.dv}</Text></View>
+<View style={{ backgroundColor: "#123F39", padding: 16, borderRadius: radius.lg, gap: 8 }}><Text style={{ color: "#C2F6DA", fontWeight: "700", fontSize: 17 }}>{PHARMACY_FREE_TITLE}</Text><Text style={{ color: "#D9EDE5", lineHeight: 21 }}>{PHARMACY_FREE_DESCRIPTION}</Text><Text style={{ color: "#D9EDE5", lineHeight: 21 }}>Preços de compra fora do programa são opcionais e não representam cobrança pelo benefício.</Text></View>
         <ProductPrices key={medicine.id} productId={medicine.id} />
       </ScrollView>}
     </SafeAreaView>
