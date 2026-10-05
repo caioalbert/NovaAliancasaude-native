@@ -157,7 +157,7 @@ export default function LoginScreen({ firstAccess = false }: { firstAccess?: boo
             {pendingPasswordSetup ? (
               <>
                 <Text accessibilityRole="header" style={styles.setupTitle}>Crie sua senha pessoal</Text>
-                <Text style={styles.setupHint}>Crie uma senha diferente, com pelo menos 15 caracteres. Você pode usar uma frase.</Text>
+                <Text style={styles.setupHint}>Crie uma senha com pelo menos 8 caracteres.</Text>
                 <LoginField
                   label="Nova senha" icon="lock-closed-outline" secureTextEntry={!newPasswordVisible}
                   visible={newPasswordVisible} onToggleVisibility={() => setNewPasswordVisible(v => !v)}
