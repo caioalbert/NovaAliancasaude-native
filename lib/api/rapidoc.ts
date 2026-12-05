@@ -19,6 +19,7 @@ import { apiFetch } from '@/lib/api/client';
 
 type TelemedicinaUrlResponse = {
   url: string | null
+  demo?: boolean
   warning?: string
   reason?: 'auth' | 'not_found' | 'api_error' | 'no_config'
 }
@@ -32,7 +33,7 @@ export type RapidocError = {
  * Obtém a URL de acesso do beneficiário à telemedicina via API do PWA.
  * Lança RapidocError com mensagem amigável e reason code em caso de falha.
  */
-export async function getRapidocUrl(token: string): Promise<string> {
+export async function getRapidocUrl(token: string): Promise<{ url: string; demo: boolean }> {
   const data = await apiFetch<TelemedicinaUrlResponse>(
     '/api/cliente/telemedicina/url',
     { token }
@@ -46,7 +47,7 @@ export async function getRapidocUrl(token: string): Promise<string> {
     throw err
   }
 
-  return data.url
+  return { url: data.url, demo: data.demo === true }
 }
 
 type RapidocRecord = Record<string, unknown>;
@@ -115,8 +116,9 @@ function consultationRecord(item: RapidocRecord, kind: 'referral' | 'appointment
 export type ConsultationRecord = ReturnType<typeof consultationRecord>;
 
 export async function getConsultations(token: string, signal?: AbortSignal) {
-  const { data } = await apiFetch<{ data: RapidocOverview }>(`${servicesPath}?action=overview`, { token, signal });
+  const { data, demo } = await apiFetch<{ data: RapidocOverview; demo?: boolean }>(`${servicesPath}?action=overview`, { token, signal });
   return {
+    demo: demo === true,
     schedulingEnabled: data?.schedulingEnabled === true,
     referrals: records(data?.referrals, ['referrals', 'medicalReferrals']).map(item => consultationRecord(item, 'referral')),
     appointments: records(data?.appointments, ['appointments']).map(item => consultationRecord(item, 'appointment')),

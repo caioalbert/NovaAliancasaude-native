@@ -13,6 +13,7 @@ import { apiFetch, ApiError } from '@/lib/api/client';
 import { clearSession, getStoredCliente, getToken, getBiometricToken, biometricCapability, isBiometricEnabled, enableBiometricSession, disableBiometricSession, saveSession, type StoredCliente } from '@/lib/auth/storage';
 import type { Cadastro } from '@/types/cadastro';
 import { requestLocationPermissionAfterLogin } from '@/lib/location/permissions';
+import { EXPIRED_SETUP_MESSAGE, type FirstAccessResult } from '@/lib/auth/login-rules';
 
 type LoginParams = {
   cpf: string;
@@ -28,10 +29,12 @@ type AuthContextValue = {
   isRefreshing: boolean;
   isDependente: boolean;
   pendingPasswordSetup: boolean;
-  requestInitialPassword: (params: { cpf: string }) => Promise<{ message: string }>;
+  requestPasswordRecovery: (cpf: string) => Promise<{ emailHint?: string; retryAfter?: number }>;
+  verifyPasswordRecovery: (cpf: string, code: string) => Promise<void>;
   login: (params: LoginParams) => Promise<void>;
   setPersonalPassword: (password: string, confirmation: string) => Promise<void>;
-  checkFirstAccess: (cpf: string) => Promise<{ eligible: boolean; message?: string }>;
+  checkFirstAccess: (cpf: string) => Promise<FirstAccessResult>;
+  cancelPasswordSetup: () => void;
   biometricLabel: string | null;
   biometricEnabled: boolean;
   unlockWithBiometrics: () => Promise<void>;
@@ -111,8 +114,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   type LoginResult = { token?: string; cliente?: StoredCliente; nextPath?: string; requiresPasswordChange?: boolean; setupToken?: string };
-  const requestInitialPassword = useCallback(async ({ cpf }: { cpf: string }) =>
-    apiFetch<{ message: string }>('/api/cliente/login', { method: 'POST', body: JSON.stringify({ action: 'request', cpf }) }), []);
+  const requestPasswordRecovery = useCallback((cpf: string) =>
+    apiFetch<{ emailHint?: string; retryAfter?: number }>('/api/cliente/recuperar-acesso', {
+      method: 'POST', body: JSON.stringify({ action: 'request', cpf }),
+    }), []);
+
+  const verifyPasswordRecovery = useCallback(async (cpf: string, code: string) => {
+    const epoch = authEpoch.current;
+    const data = await apiFetch<{ setupToken?: string }>('/api/cliente/recuperar-acesso', {
+      method: 'POST', body: JSON.stringify({ action: 'verify', cpf, token: code }),
+    });
+    if (epoch !== authEpoch.current) return;
+    if (!data.setupToken) throw new ApiError('Não foi possível validar o código. Tente novamente.', 502);
+    setSetupToken(data.setupToken);
+  }, []);
+
+  const cancelPasswordSetup = useCallback(() => {
+    // Discard late login responses when the user leaves or restarts an access screen.
+    authEpoch.current++;
+    setSetupToken(null);
+  }, []);
 
   const finalizeLogin = useCallback(async (data: LoginResult, epoch: number) => {
     if (epoch !== authEpoch.current) return;
@@ -158,16 +179,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST', body: JSON.stringify({ cpf: cpf.replace(/\D/g, ''), action: firstAccess ? 'first-password' : 'password', password }),
     });
     if (epoch !== authEpoch.current) return;
-    if (data.requiresPasswordChange && data.setupToken) {
+    if (data.requiresPasswordChange) {
+      if (!data.setupToken) throw new ApiError('Não foi possível iniciar a criação de senha. Tente novamente.', 502);
       // The restricted token stays only in memory; it cannot open the customer area.
       setSetupToken(data.setupToken);
       return;
     }
+    if (firstAccess) throw new ApiError('Não foi possível iniciar o primeiro acesso. Tente novamente.', 502);
     await finalizeLogin(data, epoch);
   }, [finalizeLogin]);
 
   const setPersonalPassword = useCallback(async (password: string, confirmation: string) => {
-    if (!setupToken) throw new ApiError('Solicite uma nova senha temporária para continuar.', 401);
+    if (!setupToken) throw new ApiError(EXPIRED_SETUP_MESSAGE, 401);
     const epoch = authEpoch.current;
     let data: LoginResult;
     try {
@@ -175,7 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: 'POST', token: setupToken, body: JSON.stringify({ password, confirmation }),
       });
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) setSetupToken(null);
+      if (epoch === authEpoch.current && error instanceof ApiError && (error.status === 401 || error.status === 403)) setSetupToken(null);
       throw error;
     }
     if (epoch !== authEpoch.current) return;
@@ -183,7 +206,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await finalizeLogin(data, epoch);
   }, [setupToken, finalizeLogin]);
 
-  const checkFirstAccess = useCallback((cpf: string) => apiFetch<{ eligible: boolean; message?: string }>('/api/cliente/primeiro-acesso', { method: 'POST', body: JSON.stringify({ cpf: cpf.replace(/\D/g, '') }) }), []);
+  const checkFirstAccess = useCallback(async (cpf: string) => {
+    const result = await apiFetch<FirstAccessResult>('/api/cliente/primeiro-acesso', {
+      method: 'POST', body: JSON.stringify({ cpf: cpf.replace(/\D/g, '') }),
+    });
+    if (!result || typeof result.eligible !== 'boolean') {
+      throw new ApiError('Não foi possível verificar seu cadastro. Tente novamente.', 502);
+    }
+    return result;
+  }, []);
   const unlockWithBiometrics = useCallback(async () => {
     const epoch = authEpoch.current;
     const savedToken = await getBiometricToken();
@@ -245,12 +276,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       pendingPasswordSetup: Boolean(setupToken),
       checkFirstAccess, biometricLabel, biometricEnabled, unlockWithBiometrics, setBiometrics,
-      requestInitialPassword,
+      requestPasswordRecovery,
+      verifyPasswordRecovery,
+      cancelPasswordSetup,
       setPersonalPassword,
       logout,
       refreshCadastro,
     }),
-    [token, setupToken, cliente, cadastro, isLoading, isRefreshing, isDependente, login, requestInitialPassword, setPersonalPassword, logout, refreshCadastro, checkFirstAccess, biometricLabel, biometricEnabled, unlockWithBiometrics, setBiometrics]
+    [token, setupToken, cliente, cadastro, isLoading, isRefreshing, isDependente, login, requestPasswordRecovery, verifyPasswordRecovery, cancelPasswordSetup, setPersonalPassword, logout, refreshCadastro, checkFirstAccess, biometricLabel, biometricEnabled, unlockWithBiometrics, setBiometrics]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

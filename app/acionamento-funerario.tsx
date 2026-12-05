@@ -1,10 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '@/constants/theme';
 import { FUNERAL_PHONE } from '@/constants/copy';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function AcionamentoFunerarioScreen() {
-  const call = () => Linking.openURL(`tel:${FUNERAL_PHONE.replace(/\D/g, '')}`);
+  const { cadastro } = useAuth();
+  const call = () => {
+    if (cadastro?.demo) Alert.alert('Demonstração', 'Acionamento do plano funerário simulado.');
+    else if (cadastro) void Linking.openURL(`tel:${FUNERAL_PHONE.replace(/\D/g, '')}`);
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -19,11 +24,12 @@ export default function AcionamentoFunerarioScreen() {
       <Pressable
         style={({ pressed }) => [styles.callBtn, pressed && styles.pressed]}
         onPress={call}
-        accessibilityLabel={`Ligar para ${FUNERAL_PHONE}`}
+        accessibilityLabel={cadastro?.demo ? 'Simular acionamento' : `Ligar para ${FUNERAL_PHONE}`}
+        disabled={!cadastro}
       >
         <Ionicons name="call" size={28} color={colors.surface} />
         <Text style={styles.callNumber}>{FUNERAL_PHONE}</Text>
-        <Text style={styles.callHint}>Toque para ligar</Text>
+        <Text style={styles.callHint}>{cadastro?.demo ? 'Simular acionamento' : 'Toque para ligar'}</Text>
       </Pressable>
 
       <Text style={styles.section}>O que informar na ligação</Text>

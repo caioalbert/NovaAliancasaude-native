@@ -73,8 +73,9 @@ export default function TelemedicinaScreen() {
 
     setIsLoadingUrl(true);
     try {
-      const url = await getRapidocUrl(token);
-      await Linking.openURL(url);
+      const { url, demo } = await getRapidocUrl(token);
+      if (demo) router.push('/telemedicina-demo');
+      else await Linking.openURL(url);
     } catch (err: unknown) {
       // Erro HTTP do próprio PWA (antes de chegar na Rapidoc)
       if (err instanceof ApiError) {

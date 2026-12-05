@@ -10,7 +10,7 @@ import * as Location from 'expo-location';
 import { withTimeout } from '@/lib/async-timeout';
 import { API_BASE_URL } from '@/constants/config';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Linking, Pressable, RefreshControl, Text, TextInput, View, StyleSheet, useWindowDimensions } from 'react-native';
+import { Alert, FlatList, Linking, Pressable, RefreshControl, Text, TextInput, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api/client';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -20,7 +20,8 @@ type Region = PharmacyRegion;
 type Item = Medicine | PharmacyStore;
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
 export default function PharmacyScreen() {
-  const { token } = useAuth();
+  const { token, cadastro } = useAuth();
+  const demo = cadastro?.demo === true;
   const { width } = useWindowDimensions();
   const [selectedMedicine, setSelectedMedicine] = useState<Medicine | null>(null);
   const productWidth = Math.max(0, (width - spacing.lg * 2 - 12) / 2);
@@ -177,10 +178,32 @@ export default function PharmacyScreen() {
       {typeof item.distancia_km === 'number' && <Text style={styles.distance}>{item.distancia_km.toFixed(1).replace('.', ',')} km {fromDevice ? 'de você' : 'da área escolhida'} · aprox.</Text>}
       <Text style={styles.description}>{item.endereco}</Text><Text style={styles.description}>{item.bairro} · {item.cidade}/{item.uf} · CEP {item.cep}</Text>
       <View style={styles.storeActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Ligar para ${item.nome}`} accessibilityState={{ disabled: !pharmacyPhoneUrl(item) }} disabled={!pharmacyPhoneUrl(item)} style={[styles.storeButton, !pharmacyPhoneUrl(item) && styles.disabled]} onPress={() => { const url = pharmacyPhoneUrl(item); if (url) void Linking.openURL(url).catch(() => setRegionError('Não foi possível abrir o telefone.')); }}><Ionicons name="call-outline" size={19} color={colors.link} /><Text style={styles.storeButtonText}>Ligar</Text></Pressable>
-        <Pressable accessibilityRole="link" accessibilityLabel={`Como chegar a ${item.nome}`} style={styles.storeButton} onPress={() => void Linking.openURL(pharmacyMapsUrl(item)).catch(() => setRegionError('Não foi possível abrir a rota.'))}><Ionicons name="navigate-outline" size={19} color={colors.link} /><Text style={styles.storeButtonText}>Como chegar</Text></Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Ligar para ${item.nome}`}
+          disabled={!demo && !pharmacyPhoneUrl(item)}
+          style={[styles.storeButton, !demo && !pharmacyPhoneUrl(item) && styles.disabled]}
+          onPress={() => {
+            if (demo) return Alert.alert('Demonstração', 'Ligação para a farmácia simulada.');
+            const url = pharmacyPhoneUrl(item);
+            if (url) void Linking.openURL(url).catch(() => setRegionError('Não foi possível abrir o telefone.'));
+          }}
+        >
+          <Ionicons name="call-outline" size={19} color={colors.link} /><Text style={styles.storeButtonText}>Ligar</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole={demo ? 'button' : 'link'}
+          accessibilityLabel={`Como chegar a ${item.nome}`}
+          style={styles.storeButton}
+          onPress={() => {
+            if (demo) return Alert.alert('Demonstração', 'Abertura da rota para a farmácia simulada.');
+            void Linking.openURL(pharmacyMapsUrl(item)).catch(() => setRegionError('Não foi possível abrir a rota.'));
+          }}
+        >
+          <Ionicons name="navigate-outline" size={19} color={colors.link} /><Text style={styles.storeButtonText}>Como chegar</Text>
+        </Pressable>
       </View>
-      {!pharmacyPhoneUrl(item) && <Text style={styles.caption}>Telefone da unidade não informado.</Text>}
+      {!demo && !pharmacyPhoneUrl(item) && <Text style={styles.caption}>Telefone da unidade não informado.</Text>}
     </View>}
     ListFooterComponent={<View style={{ gap: 12 }}>{tab === 'lojas' && (point || region) && !loadingStores && !loading && !total && !regionError && <Text style={styles.description}>{point ? `Nenhuma loja com localização confirmada a até ${radiusKm} km. Aumente o raio ou escolha outra área.` : 'Nenhuma loja encontrada para esta busca.'}</Text>}{tab === 'lojas' && total > 20 && <View style={styles.row}>{chip('Anterior', false, () => { setOffset(Math.max(0, offset - 20)); }, offset === 0)}{chip('Próximas lojas', false, () => { setOffset(offset + 20); }, offset + 20 >= total)}</View>}<Text style={styles.notice}>{PHARMACY_NOTICE}</Text></View>}
   /><MedicineDetails medicine={selectedMedicine} onClose={() => setSelectedMedicine(null)} /></>;

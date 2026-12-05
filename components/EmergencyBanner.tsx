@@ -5,17 +5,18 @@ import { colors, radius, spacing } from '@/constants/theme';
 type Props = {
   phone: string;
   label?: string;
+  onPress?: () => void;
 };
 
-export function EmergencyBanner({ phone, label = 'Emergência 24h' }: Props) {
+export function EmergencyBanner({ phone, label = 'Emergência 24h', onPress }: Props) {
   const call = () => Linking.openURL(`tel:${phone.replace(/\D/g, '')}`);
 
   return (
     <Pressable
       style={({ pressed }) => [styles.banner, pressed && styles.pressed]}
-      onPress={call}
+      onPress={onPress ?? call}
       accessibilityRole="button"
-      accessibilityLabel={`Ligar para ${label}`}
+      accessibilityLabel={onPress ? label : `Ligar para ${label}`}
     >
       <Ionicons name="call" size={21} color={colors.danger} />
       <Text style={styles.label}>{label}</Text>

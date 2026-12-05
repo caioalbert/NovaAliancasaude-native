@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -30,6 +30,7 @@ function Button({ title, onPress, disabled = false }: { title: string; onPress: 
 }
 
 export default function ConsultasScreen() {
+  const router = useRouter();
   const { tab: requestedTab } = useLocalSearchParams<{ tab?: string }>();
   const { token } = useAuth();
   const [tab, setTab] = useState<'referrals' | 'appointments' | 'schedule'>(requestedTab === 'appointments' ? 'appointments' : 'referrals');
@@ -116,6 +117,10 @@ export default function ConsultasScreen() {
   }
 
   const openLink = (url: string) => {
+    if (overview?.demo) {
+      router.push('/telemedicina-demo');
+      return;
+    }
     void Linking.openURL(url).catch(() => setError('Não foi possível abrir o link.'));
   };
 

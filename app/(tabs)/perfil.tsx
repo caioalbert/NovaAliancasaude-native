@@ -59,6 +59,21 @@ export default function PerfilScreen() {
   const [form, setForm] = useState<EditableProfile | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  async function resetDemonstration() {
+    if (!token || isSaving) return;
+    setIsSaving(true);
+    try {
+      await apiFetch('/api/cliente/demonstracao', { method: 'POST', token });
+      await refreshCadastro();
+      setForm(null);
+      Alert.alert('Demonstração reiniciada');
+    } catch (error) {
+      Alert.alert('Não foi possível reiniciar', error instanceof ApiError ? error.message : 'Tente novamente.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   const handleLogout = () => {
     Alert.alert('Sair', 'Deseja encerrar sua sessão?', [
       { text: 'Cancelar', style: 'cancel' },
@@ -125,6 +140,24 @@ export default function PerfilScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <ScreenHeader title="Minha Conta" subtitle="Informações pessoais e plano atual" accent={colors.secondary} inverted />
+
+      {cadastro.demo && !isDependente && (
+        <View style={[styles.dataCard, styles.demoCard]}>
+          <Text style={styles.sectionTitle}>Conta de demonstração</Text>
+          <Text style={styles.sectionSubtitle}>Pagamentos e consultas são simulados.</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={isSaving}
+            style={styles.linkButton}
+            onPress={() => Alert.alert('Reiniciar demonstração?', 'Os pagamentos, dependentes, dados e consultas de demonstração voltarão ao estado inicial.', [
+              { text: 'Cancelar', style: 'cancel' },
+              { text: 'Reiniciar', style: 'destructive', onPress: () => void resetDemonstration() },
+            ])}
+          >
+            <Text style={styles.linkButtonText}>Reiniciar demonstração</Text>
+          </Pressable>
+        </View>
+      )}
 
       <View style={styles.identityCard}>
         <View style={styles.avatar}><Text style={styles.avatarText}>{initials(cadastro.nome)}</Text></View>
@@ -256,6 +289,7 @@ const styles = StyleSheet.create({
   statusBadge: { backgroundColor: '#FFFFFF24', borderRadius: radius.full, paddingHorizontal: 12, paddingVertical: 6 },
   statusText: { color: colors.surface, fontSize: 11, fontWeight: '800' },
   dataCard: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.lg },
+  demoCard: { marginBottom: spacing.md },
   supportCard: { marginTop: spacing.md },
   linkButton: { marginTop: spacing.sm, paddingVertical: 11, borderTopWidth: 1, borderTopColor: colors.border },
   linkButtonText: { color: colors.link, fontSize: 14, fontWeight: '700' },

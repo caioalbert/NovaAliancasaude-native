@@ -1,6 +1,25 @@
-# Nova Aliança Saúde — situação verificada em 03/10/2026
+# Publicação da Nova Aliança Saúde
 
-Este documento registra a preparação da versão. A publicação pública nas lojas ainda não foi concluída.
+## Situação em 05/12/2026
+
+O WhiteLabel publicou Consultas na Nova Aliança. A rota do portal direciona visitas sem sessão ao login, a API exige autenticação e a consulta de especialidades da Rapidoc retornou HTTP 200. [Deploy na Vercel](https://vercel.com/caio-alberto-ferreiras-projects/whitelabel/2BCTDFsfnN1ucn1v11TAMjdQuns1)
+
+O Expo concluiu os dois builds no commit `784c6c8`.
+
+| Plataforma | Versão | Binário e conferência |
+| --- | --- | --- |
+| Android | 1.0.0 (13) | `NovaAlianca-1.0.0-android-13.aab`. Assinatura válida, pacote `com.nova.alianca.saude` e API alvo 36. [Build no Expo](https://expo.dev/accounts/caioferreira21/projects/nova-alianca-saude-app/builds/9baa2723-08fc-493f-8c96-3f42e9dfaced) |
+| iOS | 1.0.0 (16) | `NovaAlianca-1.0.0-ios-16.ipa`. Identificador `br.com.novaalianca.saude`, SDK iOS 26.5 e perfil de distribuição presente. [Build no Expo](https://expo.dev/accounts/caioferreira21/projects/nova-alianca-saude-app/builds/53eb8187-f5bb-41ac-addb-e5823e8d724b) |
+
+Os binários, o ícone e o banner do Google Play estão na [pasta local da release](../RELEASES_NOVA_ALIANCA/2026-12-05/).
+
+O envio do build iOS (16) ao grupo **Nova Alianca - Teste interno** foi executado em 05/12. A Apple bloqueou o envio por um termo obrigatório pendente ou expirado (`EAS_ASC_REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED`). O titular da conta deve revisar os termos em [App Store Connect → Business](https://appstoreconnect.apple.com/business) e, se solicitado, em [Apple Developer → Account](https://developer.apple.com/account). Após o aceite, repetir o envio do build já compilado. [Submissão no Expo](https://expo.dev/accounts/caioferreira21/projects/nova-alianca-saude-app/submissions/08625438-3695-4d8a-bc5f-eed80e943b43)
+
+O próximo teste do upgrade familiar depende do backup verificado do Supabase de produção, da migração e do deploy do backend. O envio destes builds ao Play Console e ao TestFlight, a validação em aparelhos e a revisão pública pelas lojas seguem pendentes. Consulte o [guia de envio](EAS_WORKFLOWS.md) para usar os builds já gerados.
+
+## Histórico de outubro de 2026
+
+As seções seguintes registram as verificações, os rascunhos e os builds de outubro.
 
 ## Aplicativo das lojas
 
@@ -123,6 +142,13 @@ Pendências concretas:
 - iOS (6) enviado com sucesso ao App Store Connect pela chave já existente, solicitando associação ao grupo **Nova Alianca - Teste interno**. Envio `c384ddf9-b7bd-4978-a15b-db413d7cf2a9`; aguardando processamento da Apple e confirmação do grupo. Não há envio para revisão pública.
 - Android (5): formulário de teste interno preparado na aba existente com nome **1.0.0 (5)** e notas do redesign. O controle Windows não conseguiu selecionar o arquivo no diálogo nativo; responsável solicitado a selecionar `NovaAlianca-1.0.0-v5.aab`. Upload, revisão e liberação ainda não confirmados.
 - Instruções de revisão incluem a proibição de consultas reais/testes em produção Rapidoc. A API sandbox foi fornecida, mas acesso ao portal para a conta de demonstração ainda não foi configurado nem validado.
+
+## Correção do login em 04/10/2026
+
+- Logo original preservada, sem filtro branco. O layout desconta as margens transparentes do PNG, mantém sua proporção e adapta tamanhos e espaços à área útil da tela. Link de exclusão removido do login.
+- Código atual passou em TypeScript e lint. Nove verificações locais passaram, incluindo sete tamanhos de tela com áreas seguras sem rolagem no login inicial. Evidências e limitações em `VALIDACAO_LOGIN_20261004.md`.
+- Conferência da aba existente do TestFlight confirmou grupo **Nova Alianca - Teste interno**, com um tester e builds **1.0.0 (7), (6) e (4)** em testes. O build (7) e Android (6), iniciados antes desta última correção de enquadramento, não foram reutilizados como se contivessem a correção final.
+- Builds corretivos iniciados: Android **1.0.0 (7)**, ID `e8085ae4-b28e-4f64-92e9-bf066202dbba`; iOS **1.0.0 (8)**, ID `9201f9df-f05d-4ca3-b11d-67c6f6928ea7`. Estado verificado após agendamento: **IN_PROGRESS**. Envio e disponibilização ainda pendentes nesta conferência.
 
 ## Decisões ainda necessárias
 

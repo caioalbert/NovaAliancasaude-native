@@ -32,6 +32,7 @@ export type Cadastro = {
   financeiro_status?: 'EM_DIA' | 'EM_ATRASO' | 'ADESAO_NAO_CONCLUIDA' | string | null;
   created_at: string;
   dependentes: Dependente[];
+  demo?: boolean;
 };
 
 export type ClienteSession = {
@@ -51,6 +52,7 @@ export type Payment = {
   bankSlipUrl?: string;
   paymentDate?: string;
   clientPaymentDate?: string;
+  demo?: boolean;
 };
 
 export type Plano = {

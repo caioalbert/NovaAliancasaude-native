@@ -68,6 +68,7 @@ export default function PagamentosScreen() {
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [infoMessage, setInfoMessage] = useState('');
+  const [simulatingId, setSimulatingId] = useState<string | null>(null);
 
   const fetchPayments = useCallback(async () => {
     if (!token) return;
@@ -105,6 +106,20 @@ export default function PagamentosScreen() {
     await fetchPayments();
     setRefreshing(false);
   };
+
+  async function simulatePayment(id: string) {
+    if (!token || simulatingId) return;
+    setSimulatingId(id);
+    setError('');
+    try {
+      await apiFetch('/api/cliente/pagamentos', { method: 'POST', token, body: JSON.stringify({ id }) });
+      await fetchPayments();
+    } catch (error) {
+      setError(error instanceof ApiError ? error.message : 'Não foi possível simular o pagamento.');
+    } finally {
+      setSimulatingId(null);
+    }
+  }
 
   const paymentsPending = payments.filter(p => !isPaidStatus(p.status));
   const paymentsPaid    = payments.filter(p =>  isPaidStatus(p.status));
@@ -201,7 +216,8 @@ export default function PagamentosScreen() {
             <PaymentCard
               key={p.id}
               payment={p}
-              onPay={p.invoiceUrl ? () => openPaymentLink(p.invoiceUrl!) : undefined}
+              onPay={p.demo ? () => void simulatePayment(p.id) : p.invoiceUrl ? () => openPaymentLink(p.invoiceUrl!) : undefined}
+              paymentDisabled={Boolean(simulatingId)}
               onBoleto={p.bankSlipUrl ? () => openPaymentLink(p.bankSlipUrl!) : undefined}
             />
           ))}
@@ -266,11 +282,12 @@ export default function PagamentosScreen() {
 type CardProps = {
   payment: Payment;
   onPay?: () => void;
+  paymentDisabled?: boolean;
   onBoleto?: () => void;
   onInvoice?: () => void;
 };
 
-function PaymentCard({ payment, onPay, onBoleto, onInvoice }: CardProps) {
+function PaymentCard({ payment, onPay, paymentDisabled, onBoleto, onInvoice }: CardProps) {
   const statusInfo = PAYMENT_STATUS[payment.status || ''] ?? {
     label: payment.status || '—',
     color: colors.textMuted,
@@ -311,8 +328,10 @@ function PaymentCard({ payment, onPay, onBoleto, onInvoice }: CardProps) {
             <Pressable
               style={({ pressed }) => [styles.btnPay, pressed && styles.pressed]}
               onPress={onPay}
+              accessibilityRole="button"
+              disabled={paymentDisabled}
             >
-              <Text style={styles.btnPayText}>Pagar</Text>
+              <Text style={styles.btnPayText}>{payment.demo ? 'Simular pagamento' : 'Pagar'}</Text>
             </Pressable>
           )}
           {onBoleto && (

@@ -15,7 +15,7 @@ function RootLayoutNav() {
   useEffect(() => {
     if (isLoading) return;
 
-    const onLogin = segments[0] === 'login' || String(segments[0]) === 'primeiro-acesso';
+    const onLogin = ['login', 'primeiro-acesso', 'recuperar-acesso'].includes(String(segments[0]));
 
     if (!token && !onLogin) {
       router.replace('/login');
@@ -39,9 +39,11 @@ function RootLayoutNav() {
         }}
       >
         <Stack.Screen name="consultas" options={{ title: 'Consultas' }} />
+        <Stack.Screen name="telemedicina-demo" options={{ title: 'Telemedicina simulada' }} />
         <Stack.Screen name="farmacia-popular" options={{ title: 'Farmácia Popular', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="primeiro-acesso" options={{ headerShown: false }} />
+        <Stack.Screen name="recuperar-acesso" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="acionamento-funerario"

@@ -38,6 +38,10 @@ export default function HomeScreen() {
   }, [cadastro?.nome]);
 
   const confirmZeloCall = () => {
+    if (cadastro?.demo) {
+      Alert.alert('Demonstração', 'Acionamento do plano funerário simulado.');
+      return;
+    }
     Alert.alert('Grupo Zelo', 'Ligar somente em caso de necessidade.', [
       { text: 'Cancelar', style: 'cancel' },
       {
@@ -62,6 +66,7 @@ export default function HomeScreen() {
 
       <View style={styles.greetingWrap}>
         <Text style={styles.welcome}>Olá, {greeting.toLocaleUpperCase('pt-BR')}</Text>
+        {cadastro?.demo && <Text style={styles.dependenteBadgeText}>Conta de demonstração</Text>}
         {isDependente ? (
           <View style={styles.dependenteBadge}>
             <Text style={styles.dependenteBadgeText}>Dependente</Text>
@@ -82,7 +87,11 @@ export default function HomeScreen() {
       ) : null}
 
       <View style={styles.emergencyWrap}>
-        <EmergencyBanner phone={EMERGENCY_PHONE} label="Emergência 24h" />
+        <EmergencyBanner
+          phone={EMERGENCY_PHONE}
+          label={cadastro?.demo ? 'Simular ligação de emergência' : 'Emergência 24h'}
+          onPress={cadastro?.demo ? () => Alert.alert('Demonstração', 'Ligação de emergência simulada.') : undefined}
+        />
       </View>
 
       <View style={styles.services} accessibilityRole="menu">
@@ -97,7 +106,10 @@ export default function HomeScreen() {
           partner="larp"
           title="Exames laboratoriais"
           subtitle="Preços especiais"
-          onPress={() => Linking.openURL(larpWhatsappUrl)}
+          onPress={() => {
+            if (cadastro?.demo) Alert.alert('Demonstração', 'Contato com o laboratório simulado.');
+            else void Linking.openURL(larpWhatsappUrl);
+          }}
         />
         <ServiceButton partner="pague-menos" title="Farmácia Popular" onPress={() => router.push('/farmacia-popular')} />
         <ServiceButton
