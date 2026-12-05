@@ -92,6 +92,7 @@ export default function HomeScreen() {
           subtitle="Atendimento 24H"
           onPress={() => router.push('/telemedicina')}
         />
+        <ServiceButton partner="rapidoc" title="Consultas" subtitle="Encaminhamentos e agendamentos" onPress={() => router.push('/consultas')} />
         <ServiceButton
           partner="larp"
           title="Exames laboratoriais"

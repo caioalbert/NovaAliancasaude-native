@@ -42,11 +42,12 @@ type Props = {
   editing: Dependente | null;
   isSaving: boolean;
   error: string;
+  upgradePrice?: string;
   onClose: () => void;
   onSave: (data: DependenteFormData) => void;
 };
 
-export function DependenteFormModal({ visible, editing, isSaving, error, onClose, onSave }: Props) {
+export function DependenteFormModal({ visible, editing, isSaving, error, upgradePrice, onClose, onSave }: Props) {
   const [form, setForm] = useState<DependenteFormData>(EMPTY_FORM);
 
   useEffect(() => {
@@ -78,11 +79,11 @@ export function DependenteFormModal({ visible, editing, isSaving, error, onClose
       >
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={onClose} style={styles.closeBtn}>
+          <Pressable onPress={onClose} disabled={isSaving} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={colors.text} />
           </Pressable>
           <Text style={styles.headerTitle}>
-            {editing ? 'Editar Dependente' : 'Adicionar Dependente'}
+            {upgradePrice ? 'Upgrade para o Plano Familiar' : editing ? 'Editar Dependente' : 'Adicionar Dependente'}
           </Text>
           <View style={{ width: 40 }} />
         </View>
@@ -92,6 +93,7 @@ export function DependenteFormModal({ visible, editing, isSaving, error, onClose
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {upgradePrice && <Text style={styles.upgradeDetails}>Nova mensalidade de {upgradePrice}. Preencha os dados do primeiro dependente para confirmar.</Text>}
           {error ? (
             <View style={styles.errorBox}>
               <Text style={styles.errorText}>{error}</Text>
@@ -209,7 +211,7 @@ export function DependenteFormModal({ visible, editing, isSaving, error, onClose
               <ActivityIndicator color={colors.surface} />
             ) : (
               <Text style={styles.saveBtnText}>
-                {editing ? 'Salvar alterações' : 'Adicionar dependente'}
+                {upgradePrice ? 'Confirmar upgrade' : editing ? 'Salvar alterações' : 'Adicionar dependente'}
               </Text>
             )}
           </Pressable>
@@ -229,6 +231,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const styles = StyleSheet.create({
+  upgradeDetails: { color: colors.text, lineHeight: 22 },
   flex: { flex: 1, backgroundColor: colors.background },
 
   header: {

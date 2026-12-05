@@ -48,3 +48,104 @@ export async function getRapidocUrl(token: string): Promise<string> {
 
   return data.url
 }
+
+type RapidocRecord = Record<string, unknown>;
+type RapidocOverview = {
+  referrals?: unknown;
+  appointments?: unknown;
+  specialties?: unknown;
+  schedulingEnabled?: boolean;
+};
+
+const servicesPath = '/api/cliente/servicos-saude';
+const closedStatuses = ['CANCELLED', 'CANCELED', 'FINISHED', 'COMPLETED', 'ATTENDED'];
+
+function record(value: unknown): RapidocRecord {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as RapidocRecord : {};
+}
+
+function stringAt(value: RapidocRecord, ...keys: string[]): string {
+  for (const key of keys) {
+    const field = value[key];
+    if (typeof field === 'string' && field.trim()) return field.trim();
+  }
+  return '';
+}
+
+function records(value: unknown, keys: string[]): RapidocRecord[] {
+  if (Array.isArray(value)) return value.map(record);
+  const item = record(value);
+  const container = [...keys, 'data', 'items', 'results', 'records'].find(key => item[key] !== undefined);
+  if (container) return records(item[container], keys);
+  return Object.keys(item).length ? [item] : [];
+}
+
+function httpsUrl(value: string): string | undefined {
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:') return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+export function consultationDateLabel(date: string): string {
+  const isoDay = date.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return isoDay ? [isoDay[3], isoDay[2], isoDay[1]].join('/') : date;
+}
+
+function consultationRecord(item: RapidocRecord, kind: 'referral' | 'appointment') {
+  const specialty = record(item.specialty);
+  const professional = record(item.professional);
+  const details = record(item.detail);
+  const status = stringAt(item, 'status', 'state').toUpperCase();
+  const date = stringAt(details, 'date') || stringAt(item, 'date', 'createdAt', 'created_at', 'issuedAt');
+  const time = stringAt(details, 'from') || stringAt(item, 'from', 'time');
+  return {
+    id: stringAt(item, 'uuid', 'id', 'appointmentUuid', 'beneficiaryMedicalReferralUuid'),
+    title: stringAt(item, 'title', 'name', 'description', 'type', 'specialtyName') ||
+      stringAt(specialty, 'name') || (kind === 'referral' ? 'Encaminhamento' : 'Consulta agendada'),
+    details: [stringAt(professional, 'name'), consultationDateLabel(date), time, status].filter(Boolean).join(' · '),
+    url: httpsUrl(kind === 'referral' ? stringAt(item, 'urlPath') : stringAt(item, 'beneficiaryUrl', 'url')),
+    specialtyId: stringAt(item, 'specialtyUuid') || stringAt(specialty, 'uuid', 'id'),
+    available: kind === 'referral' ? status === 'PENDING' : !closedStatuses.includes(status),
+  };
+}
+
+export type ConsultationRecord = ReturnType<typeof consultationRecord>;
+
+export async function getConsultations(token: string, signal?: AbortSignal) {
+  const { data } = await apiFetch<{ data: RapidocOverview }>(`${servicesPath}?action=overview`, { token, signal });
+  return {
+    schedulingEnabled: data?.schedulingEnabled === true,
+    referrals: records(data?.referrals, ['referrals', 'medicalReferrals']).map(item => consultationRecord(item, 'referral')),
+    appointments: records(data?.appointments, ['appointments']).map(item => consultationRecord(item, 'appointment')),
+    specialties: records(data?.specialties, ['specialties']).map(item => ({
+      id: stringAt(item, 'uuid', 'id'),
+      name: stringAt(item, 'name', 'description'),
+    })).filter(item => item.id && item.name),
+  };
+}
+
+export async function getConsultationSlots(token: string, specialtyUuid: string, dateInitial: string, dateFinal: string) {
+  const query = new URLSearchParams({ action: 'availability', specialtyUuid, dateInitial, dateFinal });
+  const { data } = await apiFetch<{ data: unknown }>(`${servicesPath}?${query}`, { token });
+  return records(data, ['availability', 'availabilities', 'slots']).flatMap(item => {
+    const detail = record(item.detail);
+    const id = stringAt(item, 'availabilityUuid', 'uuid', 'id') || stringAt(detail, 'uuid');
+    const date = stringAt(detail, 'date') || stringAt(item, 'date', 'day');
+    const from = stringAt(detail, 'from') || stringAt(item, 'from', 'start', 'startTime');
+    const to = stringAt(detail, 'to') || stringAt(item, 'to', 'end', 'endTime');
+    return id && date ? [{ id, label: [consultationDateLabel(date), [from, to].filter(Boolean).join(' – ')].filter(Boolean).join(' · ') }] : [];
+  });
+}
+
+export type ConsultationSlot = Awaited<ReturnType<typeof getConsultationSlots>>[number];
+
+export async function bookConsultation(token: string, input: { availabilityUuid: string; specialtyUuid: string; referralUuid: string }) {
+  await apiFetch(servicesPath, { token, method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function cancelConsultation(token: string, uuid: string) {
+  await apiFetch(`${servicesPath}?uuid=${encodeURIComponent(uuid)}`, { token, method: 'DELETE' });
+}

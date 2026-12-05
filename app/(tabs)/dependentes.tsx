@@ -9,7 +9,10 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { modules, SUPPORT_WHATSAPP } from '@/constants/copy';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch, ApiError } from '@/lib/api/client';
+import { formatCurrency } from '@/lib/format';
 import type { Dependente, Plano } from '@/types/cadastro';
+
+type UpgradePlan = { codigo: string; mensalidade_centavos: number };
 
 export default function DependentesScreen() {
   const { token, refreshCadastro, isDependente } = useAuth();
@@ -18,6 +21,9 @@ export default function DependentesScreen() {
   const [plano, setPlano] = useState<Plano | null | undefined>(undefined); // undefined = ainda carregando
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [canManage, setCanManage] = useState(false);
+  const [upgradePlan, setUpgradePlan] = useState<UpgradePlan | null>(null);
+  const [upgrading, setUpgrading] = useState(false);
 
   // Modal state
   const [modalVisible, setModalVisible] = useState(false);
@@ -31,15 +37,19 @@ export default function DependentesScreen() {
     setError('');
     try {
       const [depRes, planoRes] = await Promise.all([
-        apiFetch<{ dependentes: Dependente[] }>('/api/cliente/dependentes', { token }),
-        apiFetch<{ plano: Plano }>('/api/cliente/plano', { token }),
+        apiFetch<{ dependentes: Dependente[]; canManage?: boolean }>('/api/cliente/dependentes', { token }),
+        apiFetch<{ plano: Plano; upgradePlan?: UpgradePlan }>('/api/cliente/plano', { token }),
       ]);
       setDependentes(depRes.dependentes || []);
       setPlano(planoRes.plano ?? null);
+      setCanManage(depRes.canManage === true);
+      setUpgradePlan(typeof planoRes.upgradePlan?.mensalidade_centavos === 'number' ? planoRes.upgradePlan : null);
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
       else setError('Erro ao carregar dependentes.');
       setPlano(null);
+      setCanManage(false);
+      setUpgradePlan(null);
     }
   }, [token]);
 
@@ -55,19 +65,22 @@ export default function DependentesScreen() {
   };
 
   /* ── Modal handlers ───────────────────────────────────── */
-  const openAdd = () => {
+  const openAdd = (upgrade = false) => {
+    setUpgrading(upgrade);
     setEditing(null);
     setFormError('');
     setModalVisible(true);
   };
 
   const openEdit = (dep: Dependente) => {
+    setUpgrading(false);
     setEditing(dep);
     setFormError('');
     setModalVisible(true);
   };
 
   const handleSave = async (data: DependenteFormData) => {
+    if (!canManage || isSaving || (upgrading && !upgradePlan)) return;
     if (!data.nome.trim()) { setFormError('Informe o nome completo.'); return; }
     if (!data.cpf || data.cpf.length < 11) { setFormError('Informe um CPF válido.'); return; }
     if (!data.data_nascimento) { setFormError('Informe a data de nascimento.'); return; }
@@ -76,7 +89,13 @@ export default function DependentesScreen() {
     setIsSaving(true);
     setFormError('');
     try {
-      if (editing) {
+      if (upgrading && upgradePlan) {
+        await apiFetch('/api/cliente/plano/upgrade', {
+          method: 'POST',
+          token,
+          body: JSON.stringify({ target_plan: upgradePlan.codigo, mensalidade_centavos: upgradePlan.mensalidade_centavos, dependente: data }),
+        });
+      } else if (editing) {
         await apiFetch('/api/cliente/dependentes', {
           method: 'PUT',
           token,
@@ -93,8 +112,10 @@ export default function DependentesScreen() {
       await fetchData();
       refreshCadastro(); // atualiza contagem no AuthContext
     } catch (err) {
-      if (err instanceof ApiError) setFormError(err.message);
-      else setFormError('Erro ao salvar. Tente novamente.');
+      if (err instanceof ApiError) {
+        setFormError(err.message);
+        if (upgrading && err.status === 409) await fetchData();
+      } else setFormError('Erro ao salvar. Tente novamente.');
     } finally {
       setIsSaving(false);
     }
@@ -127,7 +148,7 @@ export default function DependentesScreen() {
   };
 
   /* ── Render ───────────────────────────────────────────── */
-  const canAdd = plano?.permite_dependentes &&
+  const canAdd = canManage && plano?.permite_dependentes &&
     (plano.max_dependentes === null || dependentes.length < plano.max_dependentes);
 
   if (isDependente) {
@@ -189,8 +210,13 @@ export default function DependentesScreen() {
             <Ionicons name="lock-closed-outline" size={48} color={colors.border} />
             <Text style={styles.emptyTitle}>Seu plano não permite dependentes</Text>
             <Text style={styles.emptyText}>
-              Faça upgrade para um plano familiar e adicione seus dependentes.
+              {upgradePlan ? 'Cadastre um dependente durante a mudança para o Plano Familiar.' : 'Consulte o suporte para saber sobre seu plano.'}
             </Text>
+            {canManage && upgradePlan ? (
+              <Pressable accessibilityRole="button" style={styles.addBtnLarge} onPress={() => openAdd(true)}>
+                <Text style={styles.addBtnLargeText}>Fazer upgrade para o Plano Familiar</Text>
+              </Pressable>
+            ) : null}
           </View>
         )}
 
@@ -215,24 +241,23 @@ export default function DependentesScreen() {
               <View style={styles.emptyCard}>
                 <Ionicons name="people-outline" size={48} color={colors.border} />
                 <Text style={styles.emptyTitle}>Nenhum dependente cadastrado</Text>
-                <Text style={styles.emptyText}>
-                  Adicione os membros da família ao seu plano.
-                </Text>
-                <Pressable
-                  style={({ pressed }) => [styles.addBtnLarge, pressed && styles.pressed]}
-                  onPress={openAdd}
-                >
-                  <Ionicons name="person-add" size={18} color={colors.surface} />
-                  <Text style={styles.addBtnLargeText}>Adicionar primeiro dependente</Text>
-                </Pressable>
+                {canAdd ? (
+                  <Pressable
+                    style={({ pressed }) => [styles.addBtnLarge, pressed && styles.pressed]}
+                    onPress={() => openAdd()}
+                  >
+                    <Ionicons name="person-add" size={18} color={colors.surface} />
+                    <Text style={styles.addBtnLargeText}>Adicionar primeiro dependente</Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : (
               dependentes.map(dep => (
                 <DependenteCard
                   key={dep.id}
                   dependente={dep}
-                  onEdit={() => openEdit(dep)}
-                  onDelete={() => handleDelete(dep)}
+                  onEdit={canManage ? () => openEdit(dep) : undefined}
+                  onDelete={canManage ? () => handleDelete(dep) : undefined}
                 />
               ))
             )}
@@ -244,7 +269,7 @@ export default function DependentesScreen() {
       {canAdd && (
         <Pressable
           style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
-          onPress={openAdd}
+          onPress={() => openAdd()}
           accessibilityLabel="Adicionar dependente"
         >
           <Ionicons name="person-add" size={22} color={colors.surface} />
@@ -258,7 +283,8 @@ export default function DependentesScreen() {
         editing={editing}
         isSaving={isSaving}
         error={formError}
-        onClose={() => setModalVisible(false)}
+        upgradePrice={upgrading && upgradePlan ? formatCurrency(upgradePlan.mensalidade_centavos / 100) : undefined}
+        onClose={() => { if (!isSaving) setModalVisible(false); }}
         onSave={handleSave}
       />
     </>

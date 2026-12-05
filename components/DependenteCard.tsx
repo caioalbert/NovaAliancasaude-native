@@ -6,8 +6,8 @@ import type { Dependente } from '@/types/cadastro';
 
 type Props = {
   dependente: Dependente;
-  onEdit: () => void;
-  onDelete: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
 };
 
 export function DependenteCard({ dependente, onEdit, onDelete }: Props) {
@@ -31,7 +31,7 @@ export function DependenteCard({ dependente, onEdit, onDelete }: Props) {
       </View>
 
       {/* Actions */}
-      <View style={styles.actions}>
+      {onEdit && onDelete && <View style={styles.actions}>
         <Pressable
           style={({ pressed }) => [styles.btnEdit, pressed && styles.pressed]}
           onPress={onEdit}
@@ -48,7 +48,7 @@ export function DependenteCard({ dependente, onEdit, onDelete }: Props) {
           <Ionicons name="trash" size={16} color={colors.danger} />
           <Text style={styles.btnDeleteText}>Remover</Text>
         </Pressable>
-      </View>
+      </View>}
     </View>
   );
 }

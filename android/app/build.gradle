@@ -98,6 +98,15 @@ android {
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
     signingConfigs {
+        release {
+            def releaseStore = System.getenv('NOVA_ANDROID_KEYSTORE')
+            if (releaseStore) {
+                storeFile file(releaseStore)
+                storePassword System.getenv('NOVA_ANDROID_STORE_PASSWORD')
+                keyAlias System.getenv('NOVA_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('NOVA_ANDROID_KEY_PASSWORD')
+            }
+        }
         debug {
             storeFile file('debug.keystore')
             storePassword 'android'
@@ -110,9 +119,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds

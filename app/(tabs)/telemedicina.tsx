@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Alert,
@@ -60,6 +61,7 @@ function BtnSpinner() {
 
 /* ── Tela principal ──────────────────────────────────────────────── */
 export default function TelemedicinaScreen() {
+  const router = useRouter();
   const { cadastro, token } = useAuth();
   const [isLoadingUrl, setIsLoadingUrl] = useState(false);
 
@@ -189,13 +191,13 @@ export default function TelemedicinaScreen() {
         title="Agendar consulta"
         description="Especialidades conforme seu plano"
         icon="calendar"
-        onPress={handleEntrarFila}
+        onPress={() => router.push('/consultas')}
       />
       <ActionCard
-        title="Histórico e receitas"
-        description="Consultas anteriores e atestados"
+        title="Meus agendamentos"
+        description="Acompanhe suas consultas"
         icon="time"
-        onPress={handleEntrarFila}
+        onPress={() => router.push({ pathname: '/consultas', params: { tab: 'appointments' } })}
       />
     </ScrollView>
   );
