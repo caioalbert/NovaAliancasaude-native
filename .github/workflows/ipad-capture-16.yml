@@ -8,7 +8,7 @@ permissions:
 jobs:
   capture:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,7 +63,9 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl bootstatus "$SIM_ID" -b
-          xcrun simctl status_bar "$SIM_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+          if ! xcrun simctl status_bar "$SIM_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState discharging --batteryLevel 100; then
+            echo 'Optional status bar override unavailable; continuing with default status bar.'
+          fi
           app="$(find "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)"
           test -n "$app"
           xcrun simctl install "$SIM_ID" "$app"
