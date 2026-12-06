@@ -13,13 +13,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - name: Prepare simulator-only synthetic fixture
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 784c6c85b07d3afa02a1a673dc44194c652a0999
+          git diff --quiet 784c6c85b07d3afa02a1a673dc44194c652a0999 HEAD -- . ':(exclude).github/workflows/ipad-capture-16.yml'
           npm ci --no-audit --no-fund
           python3 - <<'PY'
           from pathlib import Path
