@@ -63,7 +63,17 @@ jobs:
           p.write_text(s.replace('https://novaaliancasaude.com.br', 'https://example.invalid'))
           PY
           CI=1 npx --no-install expo prebuild --platform android --no-install
-          ( cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --max-workers=2 ) > "$RUNNER_TEMP/android-build.log" 2>&1 || { tail -120 "$RUNNER_TEMP/android-build.log"; exit 1; }
+          for attempt in 1 2 3; do
+            if ( cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --max-workers=2 --stacktrace ) > "$RUNNER_TEMP/android-build.log" 2>&1; then
+              break
+            fi
+            tail -120 "$RUNNER_TEMP/android-build.log"
+            if [[ "$attempt" -eq 3 ]] || ! grep -q 'could not resolve plugin artifact' "$RUNNER_TEMP/android-build.log"; then
+              exit 1
+            fi
+            echo "Gradle plugin resolution failed; retrying in $((attempt * 20))s."
+            sleep "$((attempt * 20))"
+          done
       - name: Capture native Android screens
         run: |
           set -euo pipefail
