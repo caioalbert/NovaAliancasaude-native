@@ -1,0 +1,64 @@
+name: Produção - promover builds homologados
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_version:
+        description: Versão iOS exibida no TestFlight
+        required: true
+        type: string
+      ios_build_number:
+        description: Número do build iOS aprovado em homologação
+        required: true
+        type: string
+      android_version_code:
+        description: Código da versão Android aprovada no teste interno
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-stores
+  cancel-in-progress: false
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main'
+    name: Promover Google Play
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - name: Instalar Fastlane
+        run: gem install fastlane --version 2.242.0 --no-document
+      - name: Promover versão do teste interno para produção
+        run: fastlane promote_android
+        env:
+          ANDROID_VERSION_CODE: ${{ inputs.android_version_code }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+
+  ios:
+    if: github.ref == 'refs/heads/main'
+    name: Enviar iOS para revisão pública
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - name: Instalar Fastlane
+        run: gem install fastlane --version 2.242.0 --no-document
+      - name: Enviar build homologado no App Store Connect
+        run: fastlane submit_ios_for_review
+        env:
+          IOS_APP_VERSION: ${{ inputs.app_version }}
+          IOS_BUILD_NUMBER: ${{ inputs.ios_build_number }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

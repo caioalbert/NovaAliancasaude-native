@@ -1,32 +1,28 @@
-name: Build e submit interno (Android + iOS)
+name: Homologação - TestFlight e Google Play interno
 
 on:
   push:
-    branches:
-      - main
-
-  # Permite disparar manualmente pela aba Actions do GitHub
+    branches: [homolog]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homolog-stores
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: EAS build + submit
+    if: github.ref == 'refs/heads/homolog'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 120
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Node.js 20
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Instalar dependências
-        run: npm ci
-
-      - name: Rodar workflow EAS (Android AAB + TestFlight)
-        run: npx eas-cli workflow:run .eas/workflows/build-and-submit-internal.yml --non-interactive
+          node-version: '22'
+      - name: Rodar e acompanhar o workflow do Expo
+        run: npx --yes eas-cli workflow:run .eas/workflows/build-and-submit-internal.yml --non-interactive --wait
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

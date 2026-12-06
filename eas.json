@@ -44,11 +44,12 @@
     "internal": {
       "android": {
         "track": "internal",
-        "releaseStatus": "draft"
+        "releaseStatus": "completed"
       },
       "ios": {
         "ascAppId": "6818701397",
-        "appleTeamId": "N959K7L5ND"
+        "appleTeamId": "N959K7L5ND",
+        "groups": ["Nova Alianca - Teste interno"]
       }
     }
   }

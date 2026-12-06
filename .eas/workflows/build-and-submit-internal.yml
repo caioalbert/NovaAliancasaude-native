@@ -2,10 +2,11 @@ name: Nova Aliança - teste interno e TestFlight
 
 jobs:
   validate:
-    name: TypeScript e lint
+    name: Testes, TypeScript e lint
     steps:
       - uses: eas/checkout
       - uses: eas/install_node_modules
+      - run: npm test
       - run: npx tsc --noEmit
       - run: npm run lint
   build_android:

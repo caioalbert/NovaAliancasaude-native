@@ -35,16 +35,17 @@ function RootLayoutNav() {
           headerStyle: { backgroundColor: colors.midnight },
           headerTintColor: colors.surface,
           headerTitleStyle: { fontWeight: '600' },
+          headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: colors.background },
         }}
       >
         <Stack.Screen name="consultas" options={{ title: 'Consultas' }} />
         <Stack.Screen name="telemedicina-demo" options={{ title: 'Telemedicina simulada' }} />
-        <Stack.Screen name="farmacia-popular" options={{ title: 'Farmácia Popular', headerBackButtonDisplayMode: 'minimal' }} />
+        <Stack.Screen name="farmacia-popular" options={{ title: 'Farmácia Popular' }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="primeiro-acesso" options={{ headerShown: false }} />
         <Stack.Screen name="recuperar-acesso" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ title: 'Início', headerShown: false }} />
         <Stack.Screen
           name="acionamento-funerario"
           options={{ title: 'Acionamento 24h', presentation: 'modal' }}
