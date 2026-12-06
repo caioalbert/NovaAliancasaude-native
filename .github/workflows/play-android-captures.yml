@@ -1,0 +1,144 @@
+name: Android Play Store captures
+on:
+  push:
+    branches: [chore/play-android-captures]
+    paths: ['.github/workflows/play-android-captures.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build app with isolated demonstration data
+        run: |
+          set -euo pipefail
+          git diff --quiet 784c6c85b07d3afa02a1a673dc44194c652a0999 HEAD -- . ':(exclude).github/workflows/play-android-captures.yml'
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "system-images;android-35;google_apis;x86_64"
+          npm ci --no-audit --no-fund
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def inject(path, anchor, added):
+              f = Path(path)
+              s = f.read_text()
+              assert s.count(anchor) == 1, path
+              f.write_text(s.replace(anchor, added + anchor, 1))
+
+          inject('contexts/AuthContext.tsx', '        setBiometricLabel(await biometricCapability());', """
+                  if (Boolean('SCREENSHOT_JOB_ONLY')) {
+                    setToken('fixture-local-only');
+                    setCliente({ id: 'demo', tipo: 'titular', nome: 'Marina', email: 'marina@example.invalid' });
+                    setCadastro({ id: 'demo', nome: 'Marina', financeiro_status: 'EM_DIA' } as unknown as Cadastro);
+                    return;
+                  }
+          """)
+          inject('lib/api/client.ts', '  const { token, headers, ...rest } = options;', """
+            if (Boolean('SCREENSHOT_JOB_ONLY')) {
+              if (path.startsWith('/api/cliente/servicos-saude?') && path.includes('action=overview')) {
+                return { data: { referrals: [], appointments: [], specialties: [], schedulingEnabled: true } } as T;
+              }
+              if (path === '/api/cliente/farmacia-popular?tipo=medicamentos') {
+                return { medicamentos: [], lojas: [], regioes: [] } as T;
+              }
+              throw new ApiError('Indisponível no ambiente de demonstração.', 503);
+            }
+          """)
+          p = Path('constants/config.ts')
+          s = p.read_text()
+          assert "'https://novaaliancasaude.com.br';" in s
+          p.write_text(s.replace('https://novaaliancasaude.com.br', 'https://example.invalid'))
+          PY
+          CI=1 npx --no-install expo prebuild --platform android --no-install
+          ( cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --max-workers=2 ) > "$RUNNER_TEMP/android-build.log" 2>&1 || { tail -120 "$RUNNER_TEMP/android-build.log"; exit 1; }
+      - name: Capture native Android screens
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo no | avdmanager create avd --force --name play-capture --package 'system-images;android-35;google_apis;x86_64' --device pixel_6
+          emulator -avd play-capture -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+          timeout 180 adb wait-for-device
+          for i in $(seq 1 90); do
+            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell wm size 1080x1920
+          adb shell wm density 420
+          apk="$(find android/app/build/outputs/apk/release -name '*.apk' -print -quit)"
+          test -n "$apk"
+          adb install "$apk"
+          adb shell monkey -p com.nova.alianca.saude -c android.intent.category.LAUNCHER 1
+          cat > "$RUNNER_TEMP/capture.py" <<'PY'
+          import pathlib, re, struct, subprocess, sys, time, unicodedata
+          import xml.etree.ElementTree as ET
+          out = pathlib.Path('capture')
+          out.mkdir(exist_ok=True)
+
+          def adb(*args):
+              return subprocess.check_output(['adb', *args], timeout=20)
+
+          def normalized(s):
+              return ''.join(ch for ch in unicodedata.normalize('NFKD', s.casefold())
+                             if not unicodedata.combining(ch))
+
+          def wait_nodes(needle):
+              for _ in range(18):
+                  try:
+                      adb('shell', 'uiautomator', 'dump', '/sdcard/play-capture.xml')
+                      data = adb('exec-out', 'cat', '/sdcard/play-capture.xml')
+                      nodes = list(ET.fromstring(data).iter('node'))
+                      for n in nodes:
+                          label = n.get('text', '') + ' ' + n.get('content-desc', '')
+                          if normalized(needle) in normalized(label):
+                              return n
+                  except (subprocess.SubprocessError, ET.ParseError):
+                      pass
+                  time.sleep(1)
+              raise RuntimeError('Expected screen control not found: ' + needle)
+
+          def tap(text):
+              node = wait_nodes(text)
+              x1,y1,x2,y2 = (int(s) for s in re.findall(r'\d+', node.attrib['bounds']))
+              adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+
+          def capture(name, marker):
+              wait_nodes(marker)
+              data = adb('exec-out','screencap','-p')
+              assert data.startswith(b'\x89PNG\r\n\x1a\n')
+              assert struct.unpack('>II', data[16:24]) == (1080,1920)
+              (out / name).write_bytes(data)
+
+          capture('01-Inicio.png', 'Marina')
+          tap('Consultas')
+          capture('02-Consultas.png', 'Encaminhamentos')
+          adb('shell', 'input', 'keyevent', '4')
+          wait_nodes('Marina')
+          tap('Farmácia Popular')
+          capture('03-Farmacia-Popular.png', 'Lojas Pague Menos')
+          PY
+          python3 "$RUNNER_TEMP/capture.py"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-alianca-play-capturas
+          path: capture/*.png
+          if-no-files-found: error
+          retention-days: 3
