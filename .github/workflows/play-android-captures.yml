@@ -36,6 +36,15 @@ jobs:
           # Use the emulator launcher, which resolves its own bundled libraries.
           "$emulator_bin" -version
           "$emulator_bin" -accel-check
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name play-capture --path "$ANDROID_AVD_HOME/play-capture.avd" --package 'system-images;android-35;google_apis;x86_64' --device pixel_6
+          test -s "$ANDROID_AVD_HOME/play-capture.avd/config.ini"
+          if [ ! -s "$ANDROID_AVD_HOME/play-capture.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/play-capture.avd" > "$ANDROID_AVD_HOME/play-capture.ini"
+          fi
+          "$emulator_bin" -list-avds | grep -Fx play-capture
           npm ci --no-audit --no-fund
           python3 - <<'PY'
           from pathlib import Path
@@ -86,7 +95,8 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          echo no | avdmanager create avd --force --name play-capture --package 'system-images;android-35;google_apis;x86_64' --device pixel_6
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           emulator -version
           emulator -accel-check
           adb start-server
