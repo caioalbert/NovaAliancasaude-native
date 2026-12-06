@@ -27,7 +27,16 @@ jobs:
           git diff --quiet 784c6c85b07d3afa02a1a673dc44194c652a0999 HEAD -- . ':(exclude).github/workflows/play-android-captures.yml'
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
+          if ! dpkg-query -W -f='${db:Status-Status}' libpulse0 2>/dev/null | grep -qx installed; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "system-images;android-35;google_apis;x86_64"
+          emulator_bin="$ANDROID_HOME/emulator/emulator"
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | tee "$RUNNER_TEMP/emulator-libs.log"
+          if grep -q "not found" "$RUNNER_TEMP/emulator-libs.log"; then exit 1; fi
+          "$emulator_bin" -version
+          "$emulator_bin" -accel-check
           npm ci --no-audit --no-fund
           python3 - <<'PY'
           from pathlib import Path
