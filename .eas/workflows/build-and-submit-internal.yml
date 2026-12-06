@@ -1,8 +1,12 @@
-name: Nova Aliança - teste interno e TestFlight
+name: Publicação mobile
+
+defaults:
+  image: sdk-57
 
 jobs:
   validate:
-    name: Testes, TypeScript e lint
+    name: Build · testes, TypeScript e lint
+    environment: preview
     steps:
       - uses: eas/checkout
       - uses: eas/install_node_modules
@@ -10,26 +14,59 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run lint
   build_android:
+    name: Build · Android
     needs: [validate]
     type: build
     params:
       platform: android
       profile: internal
   build_ios:
+    name: Build · iOS
     needs: [validate]
     type: build
     params:
       platform: ios
       profile: internal
+
   submit_android:
-    needs: [build_android]
+    name: Homologação · Google Play interno
+    needs: [build_android, build_ios]
     type: submit
     params:
       build_id: ${{ needs.build_android.outputs.build_id }}
       profile: internal
   submit_ios:
-    needs: [build_ios]
+    name: Homologação · TestFlight
+    needs: [build_android, build_ios]
     type: submit
     params:
       build_id: ${{ needs.build_ios.outputs.build_id }}
       profile: internal
+
+  approve_production:
+    name: Produção · aprovar os builds testados
+    needs: [submit_android, submit_ios]
+    type: require-approval
+  publish_android:
+    name: Produção · Google Play
+    needs: [approve_production, build_android]
+    environment: production
+    runs_on: macos-medium
+    env:
+      ANDROID_VERSION_CODE: ${{ needs.build_android.outputs.app_build_version }}
+    steps:
+      - uses: eas/checkout
+      - run: gem install fastlane --version 2.242.0 --no-document
+      - run: fastlane _2.242.0_ promote_android
+  publish_ios:
+    name: Produção · enviar à revisão da Apple
+    needs: [approve_production, build_ios]
+    environment: production
+    runs_on: macos-medium
+    env:
+      IOS_APP_VERSION: ${{ needs.build_ios.outputs.app_version }}
+      IOS_BUILD_NUMBER: ${{ needs.build_ios.outputs.app_build_version }}
+    steps:
+      - uses: eas/checkout
+      - run: gem install fastlane --version 2.242.0 --no-document
+      - run: fastlane _2.242.0_ submit_ios_for_review

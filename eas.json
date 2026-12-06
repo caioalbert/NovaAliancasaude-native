@@ -23,11 +23,13 @@
       "distribution": "store",
       "autoIncrement": true,
       "env": {
-        "NODE_ENV": "production"
+        "NODE_ENV": "production",
+        "EXPO_PUBLIC_API_URL": "https://novaaliancasaude.com.br"
       },
       "android": {
         "buildType": "app-bundle"
-      }
+      },
+      "environment": "preview"
     }
   },
   "submit": {
@@ -49,7 +51,9 @@
       "ios": {
         "ascAppId": "6818701397",
         "appleTeamId": "N959K7L5ND",
-        "groups": ["Nova Alianca - Teste interno"]
+        "groups": [
+          "Nova Alianca - Teste interno"
+        ]
       }
     }
   }

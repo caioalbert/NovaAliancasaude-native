@@ -1,4 +1,4 @@
-name: Homologação - TestFlight e Google Play interno
+name: Pipeline mobile - build, homologação e produção
 
 on:
   push:
@@ -8,21 +8,22 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: homolog-stores
-  cancel-in-progress: false
-
 jobs:
-  deploy:
+  release:
     if: github.ref == 'refs/heads/homolog'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Rodar e acompanhar o workflow do Expo
-        run: npx --yes eas-cli workflow:run .eas/workflows/build-and-submit-internal.yml --non-interactive --wait
+      - name: Iniciar pipeline no Expo
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Cadastre EXPO_TOKEN nos secrets do repositório para iniciar a pipeline."
+            exit 1
+          fi
+          npx --yes eas-cli workflow:run .eas/workflows/build-and-submit-internal.yml --non-interactive
