@@ -4,6 +4,8 @@ import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { useRapidocPortal } from '@/hooks/useRapidocPortal';
+import { ApiError } from '@/lib/api/client';
 import {
   bookConsultation, cancelConsultation, getConsultations, getConsultationSlots,
   type ConsultationRecord, type ConsultationSlot,
@@ -33,6 +35,7 @@ export default function ConsultasScreen() {
   const router = useRouter();
   const { tab: requestedTab } = useLocalSearchParams<{ tab?: string }>();
   const { token } = useAuth();
+  const { openingFor, openPortal } = useRapidocPortal(token);
   const [tab, setTab] = useState<'referrals' | 'appointments' | 'schedule'>(requestedTab === 'appointments' ? 'appointments' : 'referrals');
   const [overview, setOverview] = useState<Awaited<ReturnType<typeof getConsultations>>>();
   const [referral, setReferral] = useState<ConsultationRecord>();
@@ -44,15 +47,26 @@ export default function ConsultasScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [usePortal, setUsePortal] = useState(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     if (!token) return;
     setRefreshing(true);
     setError('');
     try {
-      setOverview(await getConsultations(token, signal));
+      const next = await getConsultations(token, signal);
+      if (signal?.aborted) return;
+      setOverview(next);
+      setUsePortal(false);
     } catch (cause) {
-      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : 'Não foi possível carregar suas consultas.');
+      if (signal?.aborted) return;
+      if (cause instanceof ApiError && cause.status === 404) {
+        setOverview(undefined);
+        setUsePortal(true);
+      } else {
+        setUsePortal(false);
+        setError(cause instanceof Error ? cause.message : 'Não foi possível carregar suas consultas.');
+      }
     } finally {
       if (!signal?.aborted) setRefreshing(false);
     }
@@ -130,6 +144,13 @@ export default function ConsultasScreen() {
       {notice ? <Text accessibilityLiveRegion="polite" style={styles.details}>{notice}</Text> : null}
       {!overview && refreshing ? <LoadingSpinner variant="inline" label="Carregando consultas..." /> : null}
       {!overview && !refreshing && error ? <Button title="Tentar novamente" onPress={() => void load()} /> : null}
+      {usePortal && !refreshing && (
+        <View style={styles.card}>
+          <Text style={styles.title}>Consultas na Rapidoc</Text>
+          <Text style={styles.details}>Abra a Rapidoc para consultar horários e acompanhar suas consultas.</Text>
+          <Button title={openingFor ? 'Abrindo a Rapidoc…' : 'Abrir Rapidoc'} disabled={openingFor !== null} onPress={() => void openPortal('appointments')} />
+        </View>
+      )}
       {overview && (
         <>
           {!overview.schedulingEnabled && <Text style={styles.details}>A confirmação e o cancelamento estão indisponíveis no momento.</Text>}

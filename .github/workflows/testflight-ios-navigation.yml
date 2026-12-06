@@ -1,0 +1,24 @@
+name: TestFlight iOS - navegação e Rapidoc
+on:
+  push:
+    branches: ['testflight/navegacao-rapidoc-20261206']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compilar iOS no EAS
+        run: npx --yes eas-cli build --platform ios --profile internal --non-interactive --wait --json > "$RUNNER_TEMP/build-ios.json"
+      - name: Enviar build ao grupo interno do TestFlight
+        run: |
+          ios_build_id=$(node -e 'const value = require(process.argv[1]); const build = Array.isArray(value) ? value[0] : value; if (!build?.id) process.exit(1); process.stdout.write(build.id)' "$RUNNER_TEMP/build-ios.json")
+          npx --yes eas-cli submit --platform ios --profile internal --id "$ios_build_id" --groups 'Nova Alianca - Teste interno' --non-interactive --wait
