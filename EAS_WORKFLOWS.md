@@ -1,20 +1,20 @@
 # Pipeline de publicação mobile
 
-Um push na branch `homolog` inicia a pipeline **Publicação mobile** no Expo. O GitHub Actions registra o link da execução no log. As três etapas ficam na mesma execução do Expo e carregam os números dos builds automaticamente.
+Um push na branch `homolog` inicia **Pipeline mobile - build, homologação e produção** no GitHub Actions. As três etapas aparecem no gráfico da mesma execução:
 
-1. **Build.** Executa os testes, TypeScript e lint. Compila um Android e um iOS.
-2. **Homologação.** Envia o Android ao teste interno do Google Play e o iOS ao grupo **Nova Alianca - Teste interno** do TestFlight. Os testadores validam os builds nos aparelhos.
-3. **Produção.** Depois dos testes, aprove o job **Produção · aprovar os builds testados** na mesma execução do Expo. A pipeline promove o Android de homologação para produção e envia o mesmo build iOS para revisão da Apple, com liberação automática após a aprovação. O Google Play aplica as etapas de revisão e publicação gerenciada configuradas na conta.
+1. **Builds.** Roda os testes, TypeScript e lint. Compila Android e iOS no Expo e registra os IDs e números dos dois builds.
+2. **Homologação.** A execução aguarda **Review deployments** para o ambiente `homologacao`. Após aprovação, o Android vai ao teste interno do Google Play e o iOS ao grupo **Nova Alianca - Teste interno** no TestFlight.
+3. **Produção.** Depois de testar os dois builds, aprove o ambiente `production` na mesma execução. O Android aprovado é promovido à faixa de produção. O mesmo build iOS é enviado à revisão da Apple, com publicação após a aprovação. O Google Play aplica as etapas de revisão e publicação gerenciada configuradas na conta.
 
-O aprovador tem até 30 dias após o início da execução para liberar a promoção. Se uma plataforma falhar na publicação, execute novamente a partir dos jobs com falha no Expo para reutilizar os builds anteriores.
+Se um envio falhar, execute novamente apenas os jobs que falharam. Os jobs de publicação reutilizam os IDs e números do estágio de build. Como o binário é o mesmo nos dois ambientes, os builds usam a API pública da Nova Aliança Saúde.
 
-## Configuração
+## Configuração no GitHub
 
-- Cadastre `EXPO_TOKEN` nos secrets do repositório GitHub, com acesso ao projeto Expo da Nova Aliança Saúde.
-- Configure no EAS Credentials a assinatura iOS, a chave para envio ao App Store Connect e a conta de serviço do Google Play.
-- No ambiente `production` do EAS, cadastre como secrets `PLAY_SERVICE_ACCOUNT_JSON`, `ASC_KEY_ID`, `ASC_ISSUER_ID` e `ASC_KEY_P8`. O último contém a chave privada da equipe Apple. Use permissões para publicação em produção.
-- Cadastre os testadores nas lojas e mantenha os termos, metadados e declarações obrigatórias atualizados.
+Em **Settings → Environments**, configure os ambientes `homologacao` e `production`. Ative **Required reviewers** em ambos, selecione os responsáveis e permita a branch `homolog` se houver restrição de branches. A publicação falha se o ambiente estiver sem revisores obrigatórios.
 
-O binário é o mesmo nas duas etapas de publicação. Por isso, o build usa a API pública da Nova Aliança Saúde. Mudanças que dependam de uma nova API precisam do backend correspondente antes do teste.
+- **Repository secret** `EXPO_TOKEN` autentica o GitHub no Expo.
+- **Secrets do ambiente `production`** `PLAY_SERVICE_ACCOUNT_JSON`, `ASC_KEY_ID`, `ASC_ISSUER_ID` e `ASC_KEY_P8` autorizam a promoção no Google Play e no App Store Connect. Use o conteúdo do arquivo .p8 no último secret.
+
+As chaves de assinatura e de envio para homologação ficam no EAS Credentials. Cadastre os testadores nas lojas e mantenha os termos, metadados e declarações obrigatórias atualizados.
 
 O [registro de publicação](PLAY_CONSOLE_RELEASE.md) reúne os builds e bloqueios anteriores.
