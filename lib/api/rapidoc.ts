@@ -20,6 +20,7 @@ import { apiFetch } from '@/lib/api/client';
 type TelemedicinaUrlResponse = {
   url: string | null
   demo?: boolean
+  sandbox?: boolean
   warning?: string
   reason?: 'auth' | 'not_found' | 'api_error' | 'no_config'
 }
@@ -33,9 +34,9 @@ export type RapidocError = {
  * Obtém a URL de acesso do beneficiário à telemedicina via API do PWA.
  * Lança RapidocError com mensagem amigável e reason code em caso de falha.
  */
-export async function getRapidocUrl(token: string): Promise<{ url: string; demo: boolean }> {
+export async function getRapidocUrl(token: string, flow: 'sandbox' | 'live'): Promise<{ url: string }> {
   const data = await apiFetch<TelemedicinaUrlResponse>(
-    '/api/cliente/telemedicina/url',
+    `/api/cliente/telemedicina/url?flow=${flow}`,
     { token }
   )
 
@@ -47,7 +48,12 @@ export async function getRapidocUrl(token: string): Promise<{ url: string; demo:
     throw err
   }
 
-  return { url: data.url, demo: data.demo === true }
+  const url = httpsUrl(data.url);
+  if (!url || (flow === 'sandbox' && (data.sandbox !== true || new URL(url).origin !== 'https://sandbox.rapidoc.tech'))
+    || (flow === 'live' && (data.demo === true || data.sandbox === true || new URL(url).origin === 'https://sandbox.rapidoc.tech'))) {
+    throw new Error('Não foi possível confirmar o ambiente da Rapidoc.');
+  }
+  return { url };
 }
 
 type RapidocRecord = Record<string, unknown>;
