@@ -18,7 +18,6 @@ import { useEffect } from 'react';
 import { ActionCard } from '@/components/ActionCard';
 import { ModuleHero } from '@/components/ModuleHero';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { modules } from '@/constants/copy';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRapidocPortal } from '@/hooks/useRapidocPortal';
@@ -62,6 +61,7 @@ export default function TelemedicinaScreen() {
   const { cadastro, token } = useAuth();
   const { openingFor, openPortal } = useRapidocPortal(token);
   const openingQueue = openingFor === 'queue';
+  const demo = cadastro?.demo === true;
 
   if (!cadastro) return null;
 
@@ -72,8 +72,8 @@ export default function TelemedicinaScreen() {
       showsVerticalScrollIndicator={false}
     >
       <ScreenHeader
-        title={modules.telemedicina.title}
-        subtitle={modules.telemedicina.subtitle}
+        title="Telemedicina / Consultas"
+        subtitle="Atendimento 24h, encaminhamentos e agendamentos"
         accent={colors.accent}
       />
 
@@ -86,8 +86,10 @@ export default function TelemedicinaScreen() {
 
       {/* Destaque 24h */}
       <View style={styles.highlight}>
-        <Text style={styles.highlightTitle}>24h · sem hora marcada</Text>
-        <Text style={styles.highlightText}>Receita e atestado digital inclusos no plano.</Text>
+        <Text style={styles.highlightTitle}>{demo ? 'Ambiente de testes Rapidoc' : '24h · sem hora marcada'}</Text>
+        <Text style={styles.highlightText}>{demo
+          ? 'Use apenas o sandbox, sem atendimento real nem cobrança. A Rapidoc não permite testes no ambiente real.'
+          : 'Receita e atestado digital inclusos no plano.'}</Text>
       </View>
 
       {/* Botão entrar na fila */}
@@ -95,17 +97,17 @@ export default function TelemedicinaScreen() {
         style={({ pressed }) => [styles.queueBtn, (pressed || openingFor !== null) && styles.pressed]}
         onPress={() => void openPortal('queue')}
         disabled={openingFor !== null}
-        accessibilityLabel="Entrar na fila de telemedicina agora"
+        accessibilityLabel={demo ? 'Abrir ambiente de testes Rapidoc' : 'Entrar na fila de telemedicina agora'}
       >
         <View style={styles.queueBtnInner}>
           {openingQueue ? <BtnSpinner /> : <Ionicons name="flash" size={22} color={colors.surface} />}
           <View style={styles.queueBtnText}>
             <Text style={styles.queueBtnTitle}>
-              {openingQueue ? 'Conectando...' : 'Entrar na fila agora'}
+              {openingQueue ? 'Conectando...' : demo ? 'Abrir ambiente de testes' : 'Entrar na fila agora'}
             </Text>
-            <Text style={styles.queueBtnSub}>Clínico geral — atendimento imediato</Text>
+            <Text style={styles.queueBtnSub}>{demo ? 'Sandbox · sem cobrança' : 'Clínico geral — atendimento imediato'}</Text>
           </View>
-          {!openingQueue && (
+          {!openingQueue && !demo && (
             <View style={styles.badgeRapido}>
               <Text style={styles.badgeRapidoText}>Rápido</Text>
             </View>
@@ -113,18 +115,14 @@ export default function TelemedicinaScreen() {
         </View>
       </Pressable>
 
-      <ActionCard
-        title={openingFor === 'schedule' ? 'Abrindo a Rapidoc…' : 'Agendar consulta'}
-        description="Consulte os horários disponíveis na Rapidoc"
-        icon="calendar"
-        onPress={openingFor ? undefined : () => void openPortal('schedule')}
-      />
-      <ActionCard
-        title="Meus agendamentos"
-        description="Acompanhe suas consultas"
-        icon="time"
-        onPress={() => router.push({ pathname: '/consultas', params: { tab: 'appointments' } })}
-      />
+      {!demo && (
+        <ActionCard
+          title="Encaminhamentos e agendamentos"
+          description="Veja encaminhamentos, agende e acompanhe suas consultas"
+          icon="calendar"
+          onPress={() => router.push('/consultas')}
+        />
+      )}
     </ScrollView>
   );
 }
