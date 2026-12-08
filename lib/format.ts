@@ -13,15 +13,26 @@ export function cpfDigits(value: string): string {
 /** Quantidade de dígitos iniciais do CPF usados como senha no login. */
 export const CPF_SENHA_LENGTH = 4;
 
-export function formatCurrency(value: number): string {
-  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export function formatCurrency(value: number | string | null | undefined): string {
+  const amount = typeof value === 'number'
+    ? value
+    : typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value.trim())
+      ? Number(value)
+      : NaN;
+  return Number.isFinite(amount) ? amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—';
+}
+
+export function formatMonthlyFee(value: number | string | null | undefined): string {
+  const amount = formatCurrency(value);
+  return amount === '—' ? 'Não informada' : `${amount}/mês`;
 }
 
 export function firstName(fullName: string): string {
   return fullName.trim().split(/\s+/)[0] || fullName;
 }
 
-export function initials(name: string): string {
+export function initials(name: string | null | undefined): string {
+  if (typeof name !== 'string') return '?';
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '?';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
