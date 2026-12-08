@@ -50,9 +50,9 @@ export async function getRapidocUrl(token: string): Promise<{ url: string; sandb
 
   const url = httpsUrl(data.url);
   const sandbox = data.sandbox === true;
-  const sandboxOrigin = 'https://sandbox.rapidoc.tech';
-  if (!url || (sandbox && (data.demo !== true || new URL(url).origin !== sandboxOrigin))
-    || (!sandbox && (data.demo === true || new URL(url).origin === sandboxOrigin))) {
+  const isSandboxOrigin = !!url && ['https://sandbox.rapidoc.tech', 'https://sandbox-consulta.rapidoc.tech'].includes(new URL(url).origin);
+  if (!url || (sandbox && (data.demo !== true || !isSandboxOrigin))
+    || (!sandbox && (data.demo === true || isSandboxOrigin))) {
     throw new Error('Não foi possível confirmar o ambiente da Rapidoc.');
   }
   return { url, sandbox };
