@@ -2,7 +2,7 @@
 set -euo pipefail
 
 case "$BASE_REF:$HEAD_REF" in
-  homo:release/*|prod:homo)
+  homo:dev|homo:release/*|prod:homo)
     if [[ "$HEAD_REPO" == "$GITHUB_REPOSITORY" ]]; then exit 0; fi
     ;;
   dev:feature/*|dev:fix/*|dev:prod|dev:chore/*|dev:release/*|dev:homo) exit 0 ;;
