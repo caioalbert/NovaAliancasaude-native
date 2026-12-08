@@ -5,11 +5,11 @@
 | `feature/<tema>` | Sai de `dev`; volta por PR | Testes, TypeScript e lint |
 | `fix/<tema>` | Correção comum sai de `dev`; hotfix sai de `prod` | Mesma validação |
 | `dev` | Integração contínua, sem upload às lojas | CI e etapa “Pronto para teste no Expo Go” |
-| `release/<versão>` | Congela o candidato de `dev`; hotfix: nasce do fix baseado em `prod` | CI e teste do candidato |
-| `homo` | PR de `release/*`, com teste físico registrado | Após aprovação no GitHub, iOS → TestFlight, Android → faixa de teste interno |
+| `release/<versão>` | Opcional: congela várias mudanças de `dev`; hotfix: nasce do fix baseado em `prod` | CI e teste do candidato |
+| `homo` | PR de `dev` ou `release/*`, com teste físico registrado | Após aprovação no GitHub, iOS → TestFlight, Android → faixa de teste interno |
 | `prod` | PR de `homo` **com merge commit**, após aprovação física | Após aprovação no GitHub, reaproveita os binários homologados: App Review e produção no Google Play |
 
-Fluxo comum: `feature/*` ou `fix/*` → `dev` → `release/*` → `homo` → `prod`. Não faça push direto em `homo` ou `prod`. Hotfix: mantenha as mudanças ainda não homologadas fora da release. Se houver divergência em `homo`, não promova até reconciliar o conteúdo. Depois de publicar, traga `prod` de volta para `dev` por PR.
+Fluxo comum: `feature/*` ou `fix/*` → `dev` → `homo` → `prod`. Use `release/*` entre `dev` e `homo` só quando quiser congelar um conjunto de mudanças. Não faça push direto em `homo` ou `prod`. O merge só enfileira a etapa: em **Actions → execução → Review deployments → Approve and deploy**, aprove primeiro `homologacao` e, após validar no TestFlight e Play interno, aprove `production` na sua execução separada. Hotfix: mantenha as mudanças ainda não homologadas fora da release. Se houver divergência em `homo`, não promova até reconciliar o conteúdo. Depois de publicar, traga `prod` de volta para `dev` por PR.
 
 ## Testar no iPhone antes de homologar
 
