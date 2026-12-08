@@ -1,4 +1,4 @@
-name: TestFlight iOS - janela interna Rapidoc
+name: TestFlight iOS - build 20 da Rapidoc
 
 on:
   push:
@@ -14,43 +14,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build_ios:
-    name: Validar e compilar iOS
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    outputs:
-      build_id: ${{ steps.build.outputs.build_id }}
-      build_number: ${{ steps.build.outputs.build_number }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npx tsc --noEmit
-      - run: npm run lint
-      - name: Compilar na Expo (iOS)
-        id: build
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          npx --yes eas-cli build --platform ios --profile internal --wait --non-interactive --json > "$RUNNER_TEMP/eas-ios.json"
-          node --input-type=module - "$RUNNER_TEMP/eas-ios.json" <<'JS'
-          import { appendFileSync, readFileSync } from 'node:fs';
-          const builds = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-          const ios = Array.isArray(builds) && builds.length === 1 && builds[0];
-          if (ios?.platform?.toLowerCase() !== 'ios' || ios?.status?.toLowerCase() !== 'finished' ||
-              !/^[a-f0-9-]{36}$/i.test(ios.id ?? '') || !/^\d+(\.\d+){0,2}$/.test(ios.appBuildVersion ?? '')) {
-            throw new Error('O EAS não retornou um único build iOS concluído e válido.');
-          }
-          appendFileSync(process.env.GITHUB_OUTPUT, `build_id=${ios.id}\nbuild_number=${ios.appBuildVersion}\n`);
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Build iOS ${ios.appBuildVersion} (EAS ID: ${ios.id})\n`);
-          JS
   submit_testflight:
-    name: Enviar apenas ao TestFlight
-    needs: build_ios
+    name: Enviar build 20 apenas ao TestFlight
     environment: homologacao
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -59,12 +24,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
       - name: Verificar aprovação de homologação
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/check-release-approval.sh homologacao
-      - name: Upload ao App Store Connect para TestFlight
+      - name: Instalar dependências e plugins do Expo
+        run: npm ci
+      - name: Upload do binário iOS já validado para TestFlight
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          BUILD_ID: ${{ needs.build_ios.outputs.build_id }}
+          # Build 20, compilado e validado no run 47957181668; não recompilar.
+          BUILD_ID: 5ac3377c-e054-4f21-a498-42481fb006b9
         run: npx --yes eas-cli submit --platform ios --profile internal --id "$BUILD_ID" --non-interactive --wait
