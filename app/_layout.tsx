@@ -39,6 +39,7 @@ function RootLayoutNav() {
           contentStyle: { backgroundColor: colors.background },
         }}
       >
+        <Stack.Screen name="telemedicina" options={{ title: 'Telemedicina' }} />
         <Stack.Screen name="consultas" options={{ title: 'Consultas' }} />
         <Stack.Screen name="telemedicina-demo" options={{ title: 'Telemedicina simulada' }} />
         <Stack.Screen name="farmacia-popular" options={{ title: 'Farmácia Popular' }} />

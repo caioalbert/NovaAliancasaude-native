@@ -28,7 +28,8 @@ export function initials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export function maskCpf(cpf: string): string {
+export function maskCpf(cpf: string | null | undefined): string {
+  if (typeof cpf !== 'string' || !cpf.trim()) return 'CPF não informado';
   const d = cpf.replace(/\D/g, '');
   if (d.length < 11) return cpf;
   return `•••.${d.slice(3, 6)}.${d.slice(6, 9)}-••`;
