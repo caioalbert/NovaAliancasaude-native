@@ -13,7 +13,8 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "NODE_ENV": "production"
+        "NODE_ENV": "production",
+        "EXPO_PUBLIC_API_URL": "https://novaaliancasaude.com.br"
       },
       "android": {
         "buildType": "app-bundle"
@@ -29,7 +30,7 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "environment": "preview"
+      "environment": "production"
     }
   },
   "submit": {

@@ -1,0 +1,58 @@
+name: Mobile produção
+
+on:
+  push:
+    branches: [prod]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mobile-prod
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: github.event.created == false && github.event.deleted == false
+    runs-on: macos-latest
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verificar aprovação e branch atual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/check-release-approval.sh production
+          test "$(git ls-remote origin refs/heads/prod | cut -f1)" = "$GITHUB_SHA"
+      - name: Encontrar os mesmos binários aprovados em homo
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/find-mobile-release.sh
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - run: gem install fastlane --version 2.242.0 --no-document
+      - name: Enviar iOS para App Review e promover Android à produção
+        env:
+          ANDROID_VERSION_CODE: ${{ steps.release.outputs.android_version }}
+          IOS_APP_VERSION: ${{ steps.release.outputs.ios_version }}
+          IOS_BUILD_NUMBER: ${{ steps.release.outputs.ios_build }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for name in PLAY_SERVICE_ACCOUNT_JSON ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Configure o secret $name no ambiente production."
+              exit 1
+            fi
+          done
+          test "$(git ls-remote origin refs/heads/prod | cut -f1)" = "$GITHUB_SHA"
+          fastlane _2.242.0_ submit_ios_for_review
+          fastlane _2.242.0_ promote_android

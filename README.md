@@ -1,3 +1,5 @@
+> Fluxo atual de branches, testes e publicação: [GitFlow mobile](docs/GITFLOW.md). As instruções anteriores de pipeline abaixo são históricas.
+
 # Nova Aliança Saúde (app nativo)
 
 App **Expo SDK 57** para beneficiários — mesma API do PWA [WHITELABEL](../WHITELABEL) (Next.js).

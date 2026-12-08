@@ -1,3 +1,5 @@
+> Fluxo atual de branches, testes e publicação: [GitFlow mobile](docs/GITFLOW.md). As instruções anteriores de pipeline abaixo são históricas.
+
 # Publicação da Nova Aliança Saúde
 
 ## Situação em 05/12/2026

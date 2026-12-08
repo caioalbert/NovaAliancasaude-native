@@ -1,0 +1,64 @@
+name: Mobile homologação
+
+on:
+  push:
+    branches: [homo]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mobile-homo
+  cancel-in-progress: false
+
+jobs:
+  homologacao:
+    if: github.event.created == false && github.event.deleted == false
+    runs-on: ubuntu-latest
+    environment: homologacao
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verificar aprovação obrigatória
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-release-approval.sh homologacao
+      - run: npm ci
+      - run: npm test
+      - run: npx tsc --noEmit
+      - name: Gerar builds assinados
+        id: build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN"
+          npx --yes eas-cli@28.2.0 build --platform all --profile internal --wait --non-interactive --freeze-credentials --json > "$RUNNER_TEMP/eas-builds.json"
+          node scripts/export-eas-builds.mjs "$RUNNER_TEMP/eas-builds.json"
+      - name: Distribuir no TestFlight e teste interno do Google Play
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          IOS_ID: ${{ steps.build.outputs.ios_id }}
+          ANDROID_ID: ${{ steps.build.outputs.android_id }}
+        run: |
+          npx --yes eas-cli@28.2.0 submit --platform ios --profile internal --id "$IOS_ID" --non-interactive --wait
+          npx --yes eas-cli@28.2.0 submit --platform android --profile internal --id "$ANDROID_ID" --non-interactive --wait
+      - name: Registrar binários elegíveis para promoção
+        env:
+          IOS_VERSION: ${{ steps.build.outputs.ios_version }}
+          IOS_BUILD: ${{ steps.build.outputs.ios_build_number }}
+          ANDROID_VERSION: ${{ steps.build.outputs.android_version }}
+        run: |
+          jq -n --arg sha "$GITHUB_SHA" --arg tree "$(git rev-parse 'HEAD^{tree}')" \
+            --arg iosVersion "$IOS_VERSION" --arg iosBuild "$IOS_BUILD" --arg androidVersion "$ANDROID_VERSION" \
+            '{sha:$sha,tree:$tree,iosVersion:$iosVersion,iosBuild:$iosBuild,androidVersion:$androidVersion}' > mobile-release.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-release
+          path: mobile-release.json
+          retention-days: 30
+          if-no-files-found: error

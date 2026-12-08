@@ -1,3 +1,5 @@
+> Fluxo atual de branches, testes e publicação: [GitFlow mobile](docs/GITFLOW.md). As instruções anteriores de pipeline abaixo são históricas.
+
 # Pipeline de publicação mobile
 
 Um push na branch `homolog` inicia **Pipeline mobile - build, homologação e produção** no GitHub Actions. As três etapas aparecem no gráfico da mesma execução:
