@@ -18,7 +18,6 @@ import { useEffect } from 'react';
 import { ActionCard } from '@/components/ActionCard';
 import { ModuleHero } from '@/components/ModuleHero';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { modules } from '@/constants/copy';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRapidocPortal } from '@/hooks/useRapidocPortal';
@@ -72,8 +71,8 @@ export default function TelemedicinaScreen() {
       showsVerticalScrollIndicator={false}
     >
       <ScreenHeader
-        title={modules.telemedicina.title}
-        subtitle={modules.telemedicina.subtitle}
+        title="Telemedicina / Consultas"
+        subtitle="Atendimento 24h, encaminhamentos e agendamentos"
         accent={colors.accent}
       />
 
@@ -114,16 +113,10 @@ export default function TelemedicinaScreen() {
       </Pressable>
 
       <ActionCard
-        title={openingFor === 'schedule' ? 'Abrindo a Rapidoc…' : 'Agendar consulta'}
-        description="Consulte os horários disponíveis na Rapidoc"
+        title="Encaminhamentos e agendamentos"
+        description="Consulte encaminhamentos, horários e suas consultas"
         icon="calendar"
-        onPress={openingFor ? undefined : () => void openPortal('schedule')}
-      />
-      <ActionCard
-        title="Meus agendamentos"
-        description="Acompanhe suas consultas"
-        icon="time"
-        onPress={() => router.push({ pathname: '/consultas', params: { tab: 'appointments' } })}
+        onPress={() => router.push('/consultas')}
       />
     </ScrollView>
   );
