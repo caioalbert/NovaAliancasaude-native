@@ -28,10 +28,12 @@ export function useRapidocPortal(token: string | null) {
         if (portal.protocol !== 'https:' || portal.username || portal.password) {
           throw new Error('Não foi possível abrir o portal seguro da Rapidoc.');
         }
-        await openBrowserAsync(portal.toString(), {
-          dismissButtonStyle: 'close',
-          enableDefaultShareMenuItem: false,
-        });
+        try {
+          await openBrowserAsync(url, { dismissButtonStyle: 'close' });
+        } catch {
+          // The provider URL can include a short-lived credential; do not expose it in an alert.
+          throw new Error('Não foi possível abrir a janela da Rapidoc. Tente novamente em instantes.');
+        }
       } else {
         await Linking.openURL(url);
       }
