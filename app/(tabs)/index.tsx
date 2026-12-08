@@ -97,11 +97,10 @@ export default function HomeScreen() {
       <View style={styles.services} accessibilityRole="menu">
         <ServiceButton
           partner="rapidoc"
-          title="Telemedicina"
-          subtitle="Atendimento 24H"
+          title="Telemedicina / Consultas"
+          subtitle="Atendimento 24h"
           onPress={() => router.push('/telemedicina')}
         />
-        <ServiceButton partner="rapidoc" title="Consultas" subtitle="Encaminhamentos e agendamentos" onPress={() => router.push('/consultas')} />
         <ServiceButton
           partner="larp"
           title="Exames laboratoriais"

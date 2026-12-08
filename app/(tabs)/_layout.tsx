@@ -65,7 +65,6 @@ export default function TabLayout() {
           href: null,
         }}
       />
-      <Tabs.Screen name="telemedicina" options={{ href: null }} />
       <Tabs.Screen name="funeraria" options={{ href: null }} />
     </Tabs>
     </SafeAreaView>
