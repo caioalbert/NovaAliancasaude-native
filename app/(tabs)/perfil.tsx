@@ -17,7 +17,7 @@ import { ACCOUNT_DELETION_URL, PRIVACY_POLICY_URL, SUPPORT_EMAIL } from '@/const
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch, ApiError } from '@/lib/api/client';
-import { formatCurrency, initials, maskCpf } from '@/lib/format';
+import { formatMonthlyFee, initials, maskCpf } from '@/lib/format';
 
 type EditableProfile = {
   nome: string;
@@ -174,7 +174,7 @@ export default function PerfilScreen() {
         <View style={styles.planSummary}>
           <View>
             <Text style={styles.planDetailLabel}>Mensalidade</Text>
-            <Text style={styles.planDetailValue}>{formatCurrency(cadastro.mensalidade_valor)}/mês</Text>
+            <Text style={styles.planDetailValue}>{formatMonthlyFee(cadastro.mensalidade_valor)}</Text>
           </View>
           <View style={styles.statusBadge}><Text style={styles.statusText}>{cadastro.status || 'ATIVO'}</Text></View>
         </View>

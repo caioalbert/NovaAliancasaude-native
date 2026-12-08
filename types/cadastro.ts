@@ -26,7 +26,7 @@ export type Cadastro = {
   cep?: string | null;
   status: string;
   tipo_plano: string;
-  mensalidade_valor: number;
+  mensalidade_valor?: number | string | null;
   mensalidade_billing_type: string;
   adesao_pago_em: string | null;
   financeiro_status?: 'EM_DIA' | 'EM_ATRASO' | 'ADESAO_NAO_CONCLUIDA' | string | null;
