@@ -19,6 +19,11 @@ export async function apiFetch<T>(
   const { token, headers, ...rest } = options;
   const url = `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
 
+  const method = (options.method || 'GET').toUpperCase();
+  const allowed = (method === 'POST' && path === '/api/cliente/login')
+    || (method === 'GET' && (path === '/api/cliente/me' || path === '/api/cliente/telemedicina/url?flow=sandbox'));
+  if (!allowed) throw new ApiError('Este teste do Expo Go permite apenas login e telemedicina de homologação.', 403);
+
   const controller = new AbortController();
   let timedOut = false;
   const abortFromCaller = () => controller.abort(options.signal?.reason);

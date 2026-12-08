@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 type TabIcon = keyof typeof Ionicons.glyphMap;
 
 function TabBarIcon({ name, color }: { name: TabIcon; color: ColorValue }) {
-  return <Ionicons size={24} name={name} color={color} style={{ marginBottom: -2 }} />;
+  return <Ionicons size={24} name={name} color={typeof color === 'number' ? colors.textMuted : color ?? colors.textMuted} style={{ marginBottom: -2 }} />;
 }
 
 export default function TabLayout() {

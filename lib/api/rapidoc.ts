@@ -36,7 +36,7 @@ export type RapidocError = {
  */
 export async function getRapidocUrl(token: string): Promise<{ url: string; sandbox: boolean }> {
   const data = await apiFetch<TelemedicinaUrlResponse>(
-    '/api/cliente/telemedicina/url?flow=auto',
+    '/api/cliente/telemedicina/url?flow=sandbox',
     { token }
   )
 
@@ -51,8 +51,7 @@ export async function getRapidocUrl(token: string): Promise<{ url: string; sandb
   const url = httpsUrl(data.url);
   const sandbox = data.sandbox === true;
   const isSandboxOrigin = !!url && ['https://sandbox.rapidoc.tech', 'https://sandbox-consulta.rapidoc.tech'].includes(new URL(url).origin);
-  if (!url || (sandbox && (data.demo !== true || !isSandboxOrigin))
-    || (!sandbox && (data.demo === true || isSandboxOrigin))) {
+  if (!url || !sandbox || data.demo !== true || !isSandboxOrigin) {
     throw new Error('Não foi possível confirmar o ambiente da Rapidoc.');
   }
   return { url, sandbox };

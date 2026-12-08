@@ -26,7 +26,7 @@ export default function PharmacyScreen() {
   const [selectedMedicine, setSelectedMedicine] = useState<Medicine | null>(null);
   const productWidth = Math.max(0, (width - spacing.lg * 2 - 12) / 2);
   const mapUrlRef = useRef('');
-  const mapRef = useRef<WebView>(null);
+  const mapRef = useRef<WebView<object>>(null);
   const mapRequests = useRef(new Map<string, Promise<unknown>>());
   const [catalog, setCatalog] = useState<PharmacyCatalog>({ medicamentos: [], lojas: [] });
   const [regions, setRegions] = useState<Region[]>([]);
@@ -158,7 +158,7 @@ export default function PharmacyScreen() {
       </>}
       {tab === 'lojas' && <>
         <Text style={styles.name}>Encontre a loja mais próxima de você.</Text>
-        {point && mapQuery && showMap ? <View style={{ height: Math.min(380, width * 0.95), borderRadius: radius.lg, overflow: 'hidden' }}><WebView ref={mapRef} onMessage={event => void handleMapRequest(event)} key={mapUrl} source={{ uri: mapUrl, headers: { Authorization: `Bearer ${token}` } }} originWhitelist={[API_BASE_URL]} onShouldStartLoadWithRequest={request => { try { const url = new URL(request.url), base = new URL(API_BASE_URL); if (url.origin === base.origin && url.pathname === '/api/cliente/farmacia-popular/mapa') return true; if (url.origin === 'https://www.google.com' && url.pathname.startsWith('/maps/')) void Linking.openURL(request.url); } catch {} return false; }} onError={() => setRegionError('Não foi possível carregar o mapa. Tente novamente.')} /></View> : <View style={styles.mapPlaceholder}><Ionicons name="map-outline" size={36} color={colors.link} /><Text style={styles.description}>{locating || loadingStores ? 'Localizando no mapa…' : 'Use sua localização ou escolha uma cidade para abrir o mapa.'}</Text></View>}
+        {point && mapQuery && showMap ? <View style={{ height: Math.min(380, width * 0.95), borderRadius: radius.lg, overflow: 'hidden' }}><WebView<object> ref={mapRef} onMessage={event => void handleMapRequest(event)} key={mapUrl} source={{ uri: mapUrl, headers: { Authorization: `Bearer ${token}` } }} originWhitelist={[API_BASE_URL]} onShouldStartLoadWithRequest={request => { try { const url = new URL(request.url), base = new URL(API_BASE_URL); if (url.origin === base.origin && url.pathname === '/api/cliente/farmacia-popular/mapa') return true; if (url.origin === 'https://www.google.com' && url.pathname.startsWith('/maps/')) void Linking.openURL(request.url); } catch {} return false; }} onError={() => setRegionError('Não foi possível carregar o mapa. Tente novamente.')} /></View> : <View style={styles.mapPlaceholder}><Ionicons name="map-outline" size={36} color={colors.link} /><Text style={styles.description}>{locating || loadingStores ? 'Localizando no mapa…' : 'Use sua localização ou escolha uma cidade para abrir o mapa.'}</Text></View>}
         <Text style={styles.label}>Raio de busca</Text><View style={styles.row}>{PHARMACY_SEARCH_RADII.map(value => chip(`${value} km`, radiusKm === value, () => { setRadiusKm(value); setOffset(0); setShowMap(true); }))}</View>
         <Pressable accessibilityRole="button" disabled={locating || loading} onPress={() => void locate(true)} style={styles.chip}><Text style={styles.chipText}>{locating ? 'Localizando…' : 'Usar minha localização'}</Text></Pressable>
         <PharmacySelect label="Estado" value={uf} placeholder="Escolha um estado" options={[...new Set(regions.map(r => r.uf))].sort()} onChange={value => { const first = regions.find(r => r.uf === value); chooseArea(value, first?.cidade || '', ''); }} />

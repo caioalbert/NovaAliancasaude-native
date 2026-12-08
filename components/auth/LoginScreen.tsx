@@ -29,7 +29,7 @@ import { CUSTOMER_PASSWORD_HINT, passwordPolicy } from '@/lib/auth/password-poli
 type LoginFieldProps = TextInputProps & {
   label: string;
   icon: 'card-outline' | 'lock-closed-outline';
-  inputRef?: Ref<TextInput>;
+  inputRef?: Ref<import('react').ComponentRef<typeof TextInput>>;
   visible?: boolean;
   onToggleVisibility?: () => void;
 };
@@ -85,8 +85,8 @@ export default function LoginScreen({ firstAccess = false, recovery = false }: {
     width - (tight ? 40 : 56),
     (pendingPasswordSetup || firstAccess || recovery) ? 160 : tight ? Math.max(140, (availableHeight - 438) / 0.56) : compact ? 272 : 320,
   );
-  const passwordRef = useRef<TextInput>(null);
-  const confirmationRef = useRef<TextInput>(null);
+  const passwordRef = useRef<import('react').ComponentRef<typeof TextInput>>(null);
+  const confirmationRef = useRef<import('react').ComponentRef<typeof TextInput>>(null);
   const [cpf, setCpf] = useState('');
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
