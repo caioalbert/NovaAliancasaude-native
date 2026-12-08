@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { openRapidocConsultation } from '@/lib/rapidoc-browser';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -180,7 +181,7 @@ export default function ConsultasScreen() {
               <View key={item.id || index} style={styles.card}>
                 <Text style={styles.title}>{item.title}</Text>
                 {item.details ? <Text style={styles.details}>{item.details}</Text> : null}
-                {item.url && <Button title="Entrar na consulta" onPress={() => openLink(item.url!)} />}
+                {item.url && <Button title="Entrar na consulta" onPress={() => { if (!overview?.demo && item.url) void openRapidocConsultation(item.url).catch(() => setError('Não foi possível abrir a consulta.')); }} />}
                 {item.id && item.available && overview.schedulingEnabled ? (
                   <Button title="Cancelar agendamento" disabled={busy || refreshing} onPress={() => Alert.alert('Cancelar agendamento?', item.title, [
                     { text: 'Voltar', style: 'cancel' },

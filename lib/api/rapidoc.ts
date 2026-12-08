@@ -34,9 +34,9 @@ export type RapidocError = {
  * Obtém a URL de acesso do beneficiário à telemedicina via API do PWA.
  * Lança RapidocError com mensagem amigável e reason code em caso de falha.
  */
-export async function getRapidocUrl(token: string, flow: 'sandbox' | 'live'): Promise<{ url: string }> {
+export async function getRapidocUrl(token: string): Promise<{ url: string; sandbox: boolean }> {
   const data = await apiFetch<TelemedicinaUrlResponse>(
-    `/api/cliente/telemedicina/url?flow=${flow}`,
+    '/api/cliente/telemedicina/url?flow=auto',
     { token }
   )
 
@@ -49,11 +49,13 @@ export async function getRapidocUrl(token: string, flow: 'sandbox' | 'live'): Pr
   }
 
   const url = httpsUrl(data.url);
-  if (!url || (flow === 'sandbox' && (data.sandbox !== true || new URL(url).origin !== 'https://sandbox.rapidoc.tech'))
-    || (flow === 'live' && (data.demo === true || data.sandbox === true || new URL(url).origin === 'https://sandbox.rapidoc.tech'))) {
+  const sandbox = data.sandbox === true;
+  const sandboxOrigin = 'https://sandbox.rapidoc.tech';
+  if (!url || (sandbox && (data.demo !== true || new URL(url).origin !== sandboxOrigin))
+    || (!sandbox && (data.demo === true || new URL(url).origin === sandboxOrigin))) {
     throw new Error('Não foi possível confirmar o ambiente da Rapidoc.');
   }
-  return { url };
+  return { url, sandbox };
 }
 
 type RapidocRecord = Record<string, unknown>;
@@ -90,7 +92,7 @@ function records(value: unknown, keys: string[]): RapidocRecord[] {
 function httpsUrl(value: string): string | undefined {
   try {
     const url = new URL(value);
-    if (url.protocol === 'https:') return url.toString();
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.toString();
   } catch {
     return undefined;
   }
