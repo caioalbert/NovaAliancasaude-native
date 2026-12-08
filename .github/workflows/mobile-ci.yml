@@ -2,7 +2,7 @@ name: Mobile CI
 
 on:
   push:
-    branches: [dev, 'feature/**', 'fix/**', 'release/**', 'chore/gitflow-mobile']
+    branches: [dev, 'feature/**', 'fix/**', 'release/**']
   pull_request:
     branches: [dev, homo, prod]
 
@@ -31,17 +31,13 @@ jobs:
       - run: npm test
       - run: npx tsc --noEmit
       - run: npm run lint
-      - name: Instruções para Expo Go no WSL
-        if: always()
-        run: |
-          {
-            echo '### Teste físico antes de promover'
-            echo 'O QR do Metro precisa de um servidor ativo e acessível. Gere no WSL:'
-            echo '~~~bash'
-            echo 'npm ci'
-            echo 'npx expo start --go --lan'
-            echo '~~~'
-            echo 'Se o iPhone não alcançar a LAN, use `npx expo start --go --tunnel`.'
-            echo 'Se o SDK do Expo Go não for compatível, não altere o SDK da release para contornar. Sinalize o teste pendente no PR para homo e valide pelo TestFlight.'
-            echo 'Nenhuma loja é acionada por este workflow.'
-          } >> "$GITHUB_STEP_SUMMARY"
+  ready-for-expo:
+    name: Pronto para teste no Expo Go
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sinalizar commit e comando para teste no WSL
+        run: bash scripts/expo-test-summary.sh
