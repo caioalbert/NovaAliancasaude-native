@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
+import { openBrowserAsync } from 'expo-web-browser';
 import { useRouter } from 'expo-router';
 import { ApiError } from '@/lib/api/client';
 import { getRapidocUrl } from '@/lib/api/rapidoc';
@@ -22,6 +23,15 @@ export function useRapidocPortal(token: string | null) {
       const { url, demo } = await getRapidocUrl(token);
       if (demo) {
         router.push('/telemedicina-demo');
+      } else if (Platform.OS === 'ios') {
+        const portal = new URL(url);
+        if (portal.protocol !== 'https:' || portal.username || portal.password) {
+          throw new Error('Não foi possível abrir o portal seguro da Rapidoc.');
+        }
+        await openBrowserAsync(portal.toString(), {
+          dismissButtonStyle: 'close',
+          enableDefaultShareMenuItem: false,
+        });
       } else {
         await Linking.openURL(url);
       }
