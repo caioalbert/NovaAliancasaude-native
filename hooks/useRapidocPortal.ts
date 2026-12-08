@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
-import { Alert, Linking } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Alert } from 'react-native';
+import { openRapidocConsultation } from '@/lib/rapidoc-browser';
 import { ApiError } from '@/lib/api/client';
 import { getRapidocUrl } from '@/lib/api/rapidoc';
 
 export function useRapidocPortal(token: string | null) {
-  const router = useRouter();
   const opening = useRef(false);
   const [openingFor, setOpeningFor] = useState<'queue' | 'schedule' | 'appointments' | null>(null);
 
@@ -19,12 +18,16 @@ export function useRapidocPortal(token: string | null) {
     opening.current = true;
     setOpeningFor(action);
     try {
-      const { url, demo } = await getRapidocUrl(token);
-      if (demo) {
-        router.push('/telemedicina-demo');
-      } else {
-        await Linking.openURL(url);
-      }
+      const { url, sandbox } = await getRapidocUrl(token);
+      if (sandbox && !(await new Promise<boolean>(resolve => {
+        Alert.alert('Ambiente de testes da Rapidoc',
+          'Não haverá consulta real nem cobrança. A Rapidoc não permite testes no ambiente real.',
+          [
+            { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Continuar', onPress: () => resolve(true) },
+          ], { cancelable: true, onDismiss: () => resolve(false) });
+      }))) return;
+      await openRapidocConsultation(url);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         Alert.alert('Sessão expirada', 'Faça login novamente para acessar a telemedicina.');

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { openRapidocConsultation } from '@/lib/rapidoc-browser';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -34,7 +35,7 @@ function Button({ title, onPress, disabled = false }: { title: string; onPress: 
 export default function ConsultasScreen() {
   const router = useRouter();
   const { tab: requestedTab } = useLocalSearchParams<{ tab?: string }>();
-  const { token } = useAuth();
+  const { token, cadastro } = useAuth();
   const { openingFor, openPortal } = useRapidocPortal(token);
   const [tab, setTab] = useState<'referrals' | 'appointments' | 'schedule'>(requestedTab === 'appointments' ? 'appointments' : 'referrals');
   const [overview, setOverview] = useState<Awaited<ReturnType<typeof getConsultations>>>();
@@ -50,7 +51,7 @@ export default function ConsultasScreen() {
   const [usePortal, setUsePortal] = useState(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
-    if (!token) return;
+    if (!token || cadastro?.demo) return;
     setRefreshing(true);
     setError('');
     try {
@@ -70,7 +71,7 @@ export default function ConsultasScreen() {
     } finally {
       if (!signal?.aborted) setRefreshing(false);
     }
-  }, [token]);
+  }, [token, cadastro?.demo]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -132,11 +133,13 @@ export default function ConsultasScreen() {
 
   const openLink = (url: string) => {
     if (overview?.demo) {
-      router.push('/telemedicina-demo');
+      router.push('/telemedicina');
       return;
     }
     void Linking.openURL(url).catch(() => setError('Não foi possível abrir o link.'));
   };
+
+  if (cadastro?.demo) return <Redirect href="/telemedicina" />;
 
   return (
     <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load()} />} keyboardShouldPersistTaps="handled">
@@ -178,7 +181,7 @@ export default function ConsultasScreen() {
               <View key={item.id || index} style={styles.card}>
                 <Text style={styles.title}>{item.title}</Text>
                 {item.details ? <Text style={styles.details}>{item.details}</Text> : null}
-                {item.url && <Button title="Entrar na consulta" onPress={() => openLink(item.url!)} />}
+                {item.url && <Button title="Entrar na consulta" onPress={() => { if (!overview?.demo && item.url) void openRapidocConsultation(item.url).catch(() => setError('Não foi possível abrir a consulta.')); }} />}
                 {item.id && item.available && overview.schedulingEnabled ? (
                   <Button title="Cancelar agendamento" disabled={busy || refreshing} onPress={() => Alert.alert('Cancelar agendamento?', item.title, [
                     { text: 'Voltar', style: 'cancel' },
