@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '@/constants/theme';
 
@@ -239,4 +240,91 @@ const styles = StyleSheet.create({
     borderBottomColor: '#0B4F84',
     borderRadius: radius.full,
   },
+});
+
+/** White-label card presentation for the home screen only. */
+export function DashboardServiceCard({
+  partner, title, subtitle, onPress, featured = false,
+}: Props & { onPress: () => void; featured?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[title, featured ? 'Atendimento 24 horas' : null, subtitle].filter(Boolean).join('. ')}
+      style={({ pressed }) => [
+        dashboardStyles.card,
+        featured ? dashboardStyles.featured : dashboardStyles.compact,
+        pressed && styles.pressed,
+      ]}
+    >
+      {featured ? (
+        <>
+          <View style={dashboardStyles.heroHeader} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <PartnerLogo partner={partner} />
+            <View style={dashboardStyles.badge}>
+              <Text style={dashboardStyles.badgeText}>24h</Text>
+            </View>
+          </View>
+          <Text style={dashboardStyles.heroTitle}>{title}</Text>
+          {subtitle ? <Text style={dashboardStyles.heroSubtitle}>{subtitle}</Text> : null}
+          <View style={dashboardStyles.heroAction} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <Text style={dashboardStyles.heroActionText}>Acessar agora</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+          </View>
+        </>
+      ) : (
+        <>
+          <View style={dashboardStyles.brand} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <PartnerLogo partner={partner} />
+          </View>
+          <View style={dashboardStyles.copy}>
+            <Text style={dashboardStyles.title}>{title}</Text>
+            {subtitle ? <Text style={dashboardStyles.subtitle}>{subtitle}</Text> : null}
+          </View>
+          <Ionicons name="chevron-forward" size={16} color="#586D86" accessible={false} />
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+const dashboardStyles = StyleSheet.create({
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+  },
+  featured: {
+    borderRadius: radius.xl,
+    paddingVertical: spacing.lg,
+  },
+  compact: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    gap: 12,
+  },
+  heroHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  badge: {
+    backgroundColor: colors.midnight,
+    alignItems: 'center',
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  badgeText: { color: colors.surface, fontSize: 11, fontWeight: '800' },
+  heroTitle: { color: colors.midnight, fontSize: 24, fontWeight: '800' },
+  heroSubtitle: { marginTop: 6, color: '#526780', fontSize: 15, lineHeight: 21 },
+  heroAction: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.md },
+  heroActionText: { color: colors.accent, fontSize: 14, fontWeight: '800' },
+  brand: { width: 88, flexShrink: 0, alignItems: 'center' },
+  copy: { flex: 1 },
+  title: { color: colors.midnight, fontSize: 15, fontWeight: '800' },
+  subtitle: { marginTop: 3, color: '#526780', fontSize: 13, fontWeight: '500' },
 });
