@@ -4,7 +4,7 @@ import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } fr
 import { useMemo, useState } from 'react';
 import { NovaAliancaLogo } from '@/components/NovaAliancaLogo';
 import { EmergencyBanner } from '@/components/EmergencyBanner';
-import { ServiceButton } from '@/components/ServiceButton';
+import { DashboardServiceCard } from '@/components/ServiceButton';
 import { EMERGENCY_PHONE, FUNERAL_PHONE } from '@/constants/copy';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
@@ -94,31 +94,48 @@ export default function HomeScreen() {
         />
       </View>
 
-      <View style={styles.services} accessibilityRole="menu">
-        <ServiceButton
-          partner="rapidoc"
-          title="Telemedicina"
-          subtitle="Atendimento 24H"
-          onPress={() => router.push('/telemedicina')}
-        />
-        <ServiceButton partner="rapidoc" title="Consultas" subtitle="Encaminhamentos e agendamentos" onPress={() => router.push('/consultas')} />
-        <ServiceButton
-          partner="larp"
-          title="Exames laboratoriais"
-          subtitle="Preços especiais"
-          onPress={() => {
-            if (cadastro?.demo) Alert.alert('Demonstração', 'Contato com o laboratório simulado.');
-            else void Linking.openURL(larpWhatsappUrl);
-          }}
-        />
-        <ServiceButton partner="pague-menos" title="Farmácia Popular" onPress={() => router.push('/farmacia-popular')} />
-        <ServiceButton
-          partner="zelo"
-          title="Plano funerário"
-          onPress={confirmZeloCall}
-        />
-      </View>
+      <View style={styles.sections}>
+        <View style={styles.services}>
+          <Text accessibilityRole="header" style={styles.sectionHeading}>Acesso rápido</Text>
+          <DashboardServiceCard
+            featured
+            partner="rapidoc"
+            title="Telemedicina"
+            subtitle="Consulta por vídeo, receita e atestado digital"
+            onPress={() => router.push('/telemedicina')}
+          />
+          <DashboardServiceCard
+            partner="rapidoc"
+            title="Agendar consulta"
+            subtitle="Encaminhamentos e especialistas"
+            onPress={() => router.push('/consultas')}
+          />
+        </View>
 
+        <View style={styles.services}>
+          <Text accessibilityRole="header" style={styles.sectionHeading}>Seus benefícios</Text>
+          <DashboardServiceCard
+            partner="pague-menos"
+            title="Farmácia Popular"
+            subtitle="Pague Menos · Descontos"
+            onPress={() => router.push('/farmacia-popular')}
+          />
+          <DashboardServiceCard
+            partner="larp"
+            title="Exames laboratoriais"
+            subtitle="Preços especiais"
+            onPress={() => {
+              if (cadastro?.demo) Alert.alert('Demonstração', 'Contato com o laboratório simulado.');
+              else void Linking.openURL(larpWhatsappUrl);
+            }}
+          />
+          <DashboardServiceCard
+            partner="zelo"
+            title="Plano funerário"
+            onPress={confirmZeloCall}
+          />
+        </View>
+      </View>
     </ScrollView>
   );
 }
@@ -156,8 +173,18 @@ const styles = StyleSheet.create({
   },
   debtText: { flex: 1, fontSize: 12, color: '#FDE68A', lineHeight: 17 },
   debtLink: { fontWeight: '700', textDecorationLine: 'underline' },
+  sections: {
+    gap: spacing.lg,
+  },
   services: {
-    gap: 10,
+    gap: 12,
+  },
+  sectionHeading: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
   },
   emergencyWrap: {
     marginBottom: spacing.md,
